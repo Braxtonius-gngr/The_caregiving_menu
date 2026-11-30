@@ -156,3 +156,22 @@ function hlSettingsCard() {
     '<p class="muted">When you save a long update or visit note, the AI pulls out the important parts for the family and suggests what belongs in her file. Names are left out of what it sees. The whole note is always kept.</p>' +
     '<label class="check"><input type="checkbox"' + (off ? '' : ' checked') + ' onchange="hlSetOff(!this.checked)"> Make highlights from my notes</label></div>';
 }
+
+// Catch-up: notes saved before highlights existed (or on an older copy of the app) get them now.
+// Only the person who wrote a note asks for its highlights, so the family never pays twice. Two at a time, last 14 days.
+var hlCatching = false;
+function hlCatchUp() {
+  var me = hlMe();
+  if (hlCatching || !me || hlOff() || !Sync.enabled()) return Promise.resolve();
+  var since = new Date(Date.now() - 14 * 864e5).toISOString();
+  var todo = (State.records || []).filter(function (r) {
+    if (!r || r.deleted || !NOTE_TEXT_FIELDS[r.kind] || (r.user_id || null) !== me) return false;
+    if ((r.occurred_at || r.updated_at || '') < since) return false;
+    var st = Logic.highlightState(r.fields, noteTextOf(r.kind, r.title, r.fields));
+    return st === 'none' || st === 'stale';
+  }).slice(0, 2);
+  if (!todo.length) return Promise.resolve();
+  hlCatching = true;
+  return todo.reduce(function (p, r) { return p.then(function () { return hlMake(r); }); }, Promise.resolve())
+    .then(function () { hlCatching = false; }, function () { hlCatching = false; });
+}

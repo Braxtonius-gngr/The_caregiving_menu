@@ -326,6 +326,7 @@ function syncNow() {
       if (justJoined) askMyName();
       dropExpiredTrash().catch(function () {});
       if (typeof labelAutoRefresh === 'function') setTimeout(labelAutoRefresh, 4000);
+      if (typeof hlCatchUp === 'function') setTimeout(hlCatchUp, 6000);
       return DB.meta('my_role').then(function (role) {
         if (r.pulled || r.photos || role !== roleBefore || justJoined) return loadAll().then(bgRefresh);
       });
@@ -473,7 +474,23 @@ document.addEventListener('DOMContentLoaded', function () {
       if (State.profiles.length) setTimeout(function () { toast('New look: same app, easier to read.'); }, 900);
     });
   });
-  if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js');
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    // A phone that keeps the app open would run the old version for days. When a new version takes over,
+    // reload at once if nothing is open; otherwise say so and reload when the form closes.
+    var hadSw = !!navigator.serviceWorker.controller, reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', function () {
+      if (!hadSw || reloaded) return;
+      var reload = function () { if (reloaded) return; reloaded = true; location.reload(); };
+      var sheet = document.getElementById('sheet');
+      if (!sheet || sheet.classList.contains('hidden')) return reload();
+      toast('App updated. It will refresh when you close this.');
+      var t = setInterval(function () { if (sheet.classList.contains('hidden')) { clearInterval(t); reload(); } }, 1500);
+    });
+    navigator.serviceWorker.register('sw.js').then(function (reg) {
+      // Check for a new version whenever the app comes back to the front.
+      document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') reg.update().catch(function () {}); });
+    }).catch(function () {});
+  }
 });
 
 // Saves outside Today get the small green burst too (P-020: green means done). It fires only when the form
