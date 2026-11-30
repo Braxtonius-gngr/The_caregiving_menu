@@ -942,7 +942,45 @@ var Logic = (function () {
     if (m) return +m[1] || words[m[1]] || 1;
     return 1;
   }
-  return { dueAlerts: dueAlerts, daySummary: daySummary, weekKey: weekKey, vitalFlags: vitalFlags, VITAL_LIMITS: VITAL_LIMITS, weightRising: weightRising, fluidSurplusRun: fluidSurplusRun, missedBySlot: missedBySlot, supplyLeft: supplyLeft, exerciseTarget: exerciseTarget, datedNotes: datedNotes, handoff: handoff, reconcileMeds: reconcileMeds, noteOffers: noteOffers, noteOffersNew: noteOffersNew, medSig: medSig, medGive: medGive, medKey: medKey, medFrequency: medFrequency, medTimingIssues: medTimingIssues, mergeMeds: mergeMeds, repointPlan: repointPlan, medSame: medSame, medBrief: medBrief, medSources: medSources, medStrength: medStrength, parseBpMeasurement: parseBpMeasurement, doseTiming: doseTiming, labelCues: labelCues, mealTimes: mealTimes, patterns: patterns, minuteOfDay: minuteOfDay, hhmm: hhmm,
+  /* Highlights from a note (design: product/design/step-note-highlights.md). The AI's highlights are
+   * stored on the note with a fingerprint of the words they were made from, so an edit is noticed. */
+  var HIGHLIGHT_MIN = 400; // shorter notes are short enough already
+  var NOTE_KINDS = ['update', 'visit'];
+  function noteSig(text) {
+    var t = String(text || '').replace(/\s+/g, ' ').trim(), h = 0x811c9dc5;
+    for (var i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+    return ('0000000' + h.toString(16)).slice(-8) + ':' + t.length;
+  }
+  // 'skip' (too short), 'none' (not made yet), 'stale' (the note changed since) or 'fresh'.
+  function highlightState(fields, text) {
+    if (String(text || '').replace(/\s+/g, ' ').trim().length < HIGHLIGHT_MIN) return 'skip';
+    var h = (fields || {}).highlights;
+    if (!h || !h.sig) return 'none';
+    return h.sig === noteSig(text) ? 'fresh' : 'stale';
+  }
+  // Notes with highlights that someone else wrote, newer than `since`, not yet seen on this phone.
+  function newNotes(records, pid, me, seen, since) {
+    return (records || []).filter(function (r) {
+      var h = (r.fields || {}).highlights;
+      return r && !r.deleted && NOTE_KINDS.indexOf(r.kind) >= 0 && (r.for_profile_id || null) === (pid || null) &&
+        h && h.headline && h.at && (!since || h.at > since) && (r.user_id || null) !== (me || null) && !(seen || {})[r.id];
+    }).sort(function (a, b) { return a.fields.highlights.at < b.fields.highlights.at ? 1 : -1; });
+  }
+  // For phone notifications: one alert per note whose highlights were made since `since`.
+  // The text never holds the note itself, only whose file it is in.
+  function noteAlerts(records, people, since) {
+    var names = {}; (people || []).forEach(function (p) { names[p.id] = p.person_name; });
+    return (records || []).filter(function (r) {
+      var h = (r.fields || {}).highlights;
+      return r && !r.deleted && NOTE_KINDS.indexOf(r.kind) >= 0 && h && h.at && h.at > since && names[r.for_profile_id];
+    }).map(function (r) {
+      return { key: 'note:' + r.id, kind: 'note', urgent: false, screen: 'today', author: r.user_id || null,
+        text: 'New note in ' + names[r.for_profile_id] + '’s file. Tap to read.' };
+    });
+  }
+
+  return { HIGHLIGHT_MIN: HIGHLIGHT_MIN, noteSig: noteSig, highlightState: highlightState, newNotes: newNotes, noteAlerts: noteAlerts,
+    dueAlerts: dueAlerts, daySummary: daySummary, weekKey: weekKey, vitalFlags: vitalFlags, VITAL_LIMITS: VITAL_LIMITS, weightRising: weightRising, fluidSurplusRun: fluidSurplusRun, missedBySlot: missedBySlot, supplyLeft: supplyLeft, exerciseTarget: exerciseTarget, datedNotes: datedNotes, handoff: handoff, reconcileMeds: reconcileMeds, noteOffers: noteOffers, noteOffersNew: noteOffersNew, medSig: medSig, medGive: medGive, medKey: medKey, medFrequency: medFrequency, medTimingIssues: medTimingIssues, mergeMeds: mergeMeds, repointPlan: repointPlan, medSame: medSame, medBrief: medBrief, medSources: medSources, medStrength: medStrength, parseBpMeasurement: parseBpMeasurement, doseTiming: doseTiming, labelCues: labelCues, mealTimes: mealTimes, patterns: patterns, minuteOfDay: minuteOfDay, hhmm: hhmm,
     slotHour: slotHour, medActive: medActive, medSlots: medSlots, doseFor: doseFor, medPlan: medPlan, stayOpen: stayOpen, stayAt: stayAt, prnDoses: prnDoses, upcoming: upcoming, SLOT_HOURS: SLOT_HOURS, addDays: addDays,
     ML_PER: ML_PER, FLUID_UNITS: FLUID_UNITS, toMl: toMl, fromMl: fromMl, toLb: toLb, careDay: careDay, fluidIn: fluidIn, fluidOut: fluidOut, outputFlags: outputFlags, fluidBalance: fluidBalance, standardWeights: standardWeights, weightChange: weightChange, weightFlags: weightFlags, suggestFluidMl: suggestFluidMl, DV: DV, NUTRIENTS: NUTRIENTS, ingredientMatch: ingredientMatch, coverage: coverage, gramsFor: gramsFor, recipeNutrition: recipeNutrition, fitForProfile: fitForProfile, burnRate: burnRate, restockSuggestions: restockSuggestions, dayTotals: dayTotals, expiringSoon: expiringSoon, stitchPages: stitchPages, exifTakenAt: exifTakenAt, exactIngredient: exactIngredient };
 })();

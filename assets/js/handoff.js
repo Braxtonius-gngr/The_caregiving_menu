@@ -51,10 +51,11 @@ function renderHandoff(arg) {
   html += section(icon('vitals') + ' Visits', h.visits.map(function (v) {
     var f = v.fields || {};
     return '<div class="tappable" onclick="editRecord(\'' + v.id + '\')"><b>' + esc(v.title) + '</b> <span class="muted">' + esc(handoffTime(v.occurred_at)) + '</span>' +
-      [['said', 'Said'], ['changed', 'Changed'], ['meds_changed', 'Medicines'], ['tests', 'Tests']].map(function (k) { return f[k[0]] ? '<div><span class="muted">' + k[1] + ':</span> <span class="prewrap">' + esc(f[k[0]]) + '</span></div>' : ''; }).join('') + '</div>';
+      (f.highlights && f.highlights.headline ? hlBox(v) :
+      [['said', 'Said'], ['changed', 'Changed'], ['meds_changed', 'Medicines'], ['tests', 'Tests']].map(function (k) { return f[k[0]] ? '<div><span class="muted">' + k[1] + ':</span> <span class="prewrap">' + esc(f[k[0]]) + '</span></div>' : ''; }).join('')) + '</div>';
   }).join('<hr>'));
   html += section(icon('exercise') + ' Exercises', h.exercises && h.exercises.length ? '<ul>' + h.exercises.map(function (x) { return li(handoffTime(x.occurred_at), handoffWho(x), ((x.fields || {}).status === 'skipped' ? 'Skipped: ' : '&#10003; ') + esc(x.title)); }).join('') + '</ul>' : '');
-  html += section(icon('update') + ' Updates', h.updates.length ? '<ul>' + h.updates.map(function (u) { return li(handoffTime(u.occurred_at), handoffWho(u), esc((u.title ? u.title + ': ' : '') + ((u.fields || {}).text || ''))); }).join('') + '</ul>' : '');
+  html += section(icon('update') + ' Updates', h.updates.length ? '<ul>' + h.updates.map(function (u) { var hl = (u.fields || {}).highlights; return li(handoffTime(u.occurred_at), handoffWho(u), hl && hl.headline ? '<span class="tappable" onclick="editRecord(\'' + u.id + '\')">' + hlBox(u) + '<span class="linkish">Read the whole note</span></span>' : esc((u.title ? u.title + ': ' : '') + ((u.fields || {}).text || ''))); }).join('') + '</ul>' : '');
   html += section(icon('tick') + ' Still to do', h.todo.length ? '<ul>' + h.todo.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>' : '');
   html += section(icon('question') + ' To double-check', h.checks.length ? '<ul>' + h.checks.map(function (r) { return '<li class="tappable" onclick="editRecord(\'' + r.id + '\')"><b>' + esc(r.title) + '</b>: ' + esc(checkLine(r)) + '</li>'; }).join('') + '</ul>' : '');
   html += section(icon('folder') + ' Added or changed in her file', h.changed.length ? '<ul>' + h.changed.map(function (r) { return li(handoffTime(r.updated_at), handoffWho(r), '<span class="tappable" onclick="editRecord(\'' + r.id + '\')">' + esc((RECORD_KINDS[r.kind] || {}).label || r.kind) + ': ' + esc(r.title) + '</span>'); }).join('') + '</ul>' : '');

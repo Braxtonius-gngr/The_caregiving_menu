@@ -5,8 +5,9 @@
 
 var NOTIFY_KINDS = [['doses', 'A dose not marked', '3 hours after its set time. Not while she is in care elsewhere.'],
   ['readings', 'Readings past the care team’s numbers', 'Also weight alerts and weight going up 3 mornings in a row.'],
-  ['refills', 'Refills running low', 'When a counted supply has 5 days or fewer left.']];
-var NOTIFY_DEFAULT = { kinds: { doses: true, readings: true, refills: true }, quiet_from: 22, quiet_to: 7, urgent_in_quiet: true, details: false, summary: false, summary_at: 20 };
+  ['refills', 'Refills running low', 'When a counted supply has 5 days or fewer left.'],
+  ['notes', 'New notes from the family', 'When someone saves a long note. Only whose file it is in shows on the lock screen, never the note.']];
+var NOTIFY_DEFAULT = { kinds: { doses: true, readings: true, refills: true, notes: true }, quiet_from: 22, quiet_to: 7, urgent_in_quiet: true, details: false, summary: false, summary_at: 20 };
 
 function notifySupported() { return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window; }
 function notifyIsIos() { return /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }

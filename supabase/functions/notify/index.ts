@@ -34,7 +34,7 @@ const shiftIso = (iso: string | null | undefined, off: number) => iso ? new Date
 function shiftRows(rows: any[], keys: string[], off: number) { return rows.map((r) => { const c = { ...r }; for (const k of keys) if (c[k]) c[k] = shiftIso(c[k], off); return c; }); }
 
 type Prefs = { tz?: string; kinds?: Record<string, boolean>; quiet_from?: number; quiet_to?: number; urgent_in_quiet?: boolean; details?: boolean; summary?: boolean; summary_at?: number };
-const KIND_PREF: Record<string, string> = { dose: "doses", reading: "readings", trend: "readings", supply: "refills" };
+const KIND_PREF: Record<string, string> = { dose: "doses", reading: "readings", trend: "readings", supply: "refills", note: "notes" };
 function inQuiet(p: Prefs, hour: number) {
   const a = p.quiet_from ?? 22, b = p.quiet_to ?? 7;
   return a === b ? false : a < b ? hour >= a && hour < b : hour >= a || hour < b;
@@ -45,12 +45,14 @@ async function runHousehold(hid: string, subs: any[], now: Date) {
   const tz = subs.map((s) => (s.prefs as Prefs)?.tz).find(Boolean) || "America/Chicago";
   const off = tzOffset(tz, now);
   const since = new Date(now.getTime() - 12 * 864e5).toISOString(), doseSince = new Date(now.getTime() - 45 * 864e5).toISOString();
-  const [hh, profs, recs, meas, diary] = await Promise.all([
+  const noteSince = new Date(now.getTime() - 864e5).toISOString();
+  const [hh, profs, recs, meas, diary, notes] = await Promise.all([
     db.from("households").select("day_start_hour").eq("id", hid).single(),
     db.from("diet_profiles").select("id, person_name, care_settings, deleted").eq("household_id", hid),
     db.from("records").select("id, kind, title, for_profile_id, occurred_at, fields, deleted").eq("household_id", hid).in("kind", ["medication", "dose"]).or(`kind.eq.medication,updated_at.gte.${doseSince}`),
     db.from("measurements").select("id, kind, value, value2, pulse, rhythm, unit, taken_at, standard, for_profile_id, deleted").eq("household_id", hid).gte("taken_at", since),
     db.from("diary_entries").select("id, for_profile_id, eaten_at, entry_kind, volume_ml, fluid_ml, portion_mult, output_type, output_color, clots, deleted").eq("household_id", hid).gte("eaten_at", since),
+    db.from("records").select("id, kind, for_profile_id, user_id, fields, deleted").eq("household_id", hid).in("kind", ["update", "visit"]).gte("updated_at", noteSince),
   ]);
   const startHour = hh.data?.day_start_hour ?? 6;
   const local = new Date(now.getTime() + off * 60000);
@@ -75,6 +77,8 @@ async function runHousehold(hid: string, subs: any[], now: Date) {
     const oz = (ml: number) => Math.round(ml / 29.5735);
     summaries[p.id] = (several ? p.person_name + ": " : "") + `Today ${s.given} of ${s.due} doses marked, ${oz(s.inMl)} oz in, ${oz(s.outMl)} oz out.`;
   }
+  // New notes with highlights (step-note-highlights.md): everyone but the person who wrote it.
+  alerts.push(...Logic.noteAlerts(notes.data ?? [], people, noteSince));
   // Already sent to these people in the last two weeks.
   const users = [...new Set(subs.map((s) => s.user_id))];
   const sent = await db.from("notifications_sent").select("user_id, key").in("user_id", users).gte("sent_at", new Date(now.getTime() - 14 * 864e5).toISOString());
@@ -87,7 +91,7 @@ async function runHousehold(hid: string, subs: any[], now: Date) {
     const uLocal = new Date(now.getTime() + tzOffset(prefs.tz || tz, now) * 60000), uHour = uLocal.getUTCHours();
     const quiet = inQuiet(prefs, uHour);
     const kinds = prefs.kinds ?? {};
-    const mine = alerts.filter((a) => kinds[KIND_PREF[a.kind]] !== false && !had.has(uid + "|" + a.key) && (!quiet || (a.urgent && prefs.urgent_in_quiet !== false)));
+    const mine = alerts.filter((a) => kinds[KIND_PREF[a.kind]] !== false && a.author !== uid && !had.has(uid + "|" + a.key) && (!quiet || (a.urgent && prefs.urgent_in_quiet !== false)));
     if (prefs.summary && !quiet && uHour >= (prefs.summary_at ?? 20)) {
       for (const p of people) { const key = "summary:" + p.id + ":" + day; if (!had.has(uid + "|" + key)) mine.push({ key, kind: "summary", urgent: false, screen: "diary", text: summaries[p.id] }); }
     }

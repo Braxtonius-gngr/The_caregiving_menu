@@ -507,3 +507,21 @@ details.sumrow > .card:last-child { border-radius: 0 0 var(--radius-l) var(--rad
 .legal-list { list-style: none; padding: 0; margin: var(--space-6) 0 0; } .legal-list a { display: flex; align-items: center; min-height: 44px; color: var(--text-muted); font-size: var(--fs-caption); }
 @media (prefers-reduced-motion: reduce) { .row-tap, details.sumrow > summary > .ico:last-child { transition: none; } }
 .list-item .icon-btn { min-width: 44px; min-height: 44px; }
+
+/* Highlights from notes (step-note-highlights.md) */
+.hl { display: flex; flex-direction: column; gap: var(--space-2); margin: var(--space-2) 0; padding: var(--space-3) var(--space-4); border-radius: var(--radius-s); background: var(--surface-accent); }
+.hl-head { font-size: var(--fs-body); text-wrap: balance; }
+.hl-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.hl-list li { display: flex; gap: var(--space-2); align-items: baseline; }
+.hl-list li > span:last-child { min-width: 0; }
+.hl-tag { flex: none; min-width: 78px; text-align: center; font-size: var(--fs-tab); font-weight: 650; padding: 2px 8px; border-radius: var(--radius-full); background: var(--surface-card); color: var(--action-text); }
+.hl-medicine { background: var(--status-warn-bg); color: var(--status-warn-fg); }
+.hl-open { background: var(--surface-sunken); color: var(--text-muted); }
+.hl-sugg { border-top: 1px solid var(--divider); padding-top: var(--space-3); }
+.hl-sugg h3 { margin: 0 0 var(--space-2); }
+.hl-sugg-item + .hl-sugg-item { border-top: 1px solid var(--divider); margin-top: var(--space-3); padding-top: var(--space-3); }
+.hl-sugg-item .btn-row { margin-top: var(--space-2); }
+.hl-quote { margin: var(--space-1) 0 0; padding-left: var(--space-3); border-left: 3px solid var(--border); color: var(--text-muted); font-size: var(--fs-caption); }
+.hl-ai { margin: 0; }
+.hl-whole summary { cursor: pointer; color: var(--action-text); font-weight: 650; min-height: 32px; }
+.hl-today .hl { background: var(--surface-sunken); }

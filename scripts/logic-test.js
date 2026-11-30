@@ -525,5 +525,35 @@ t('daySummary and weekKey', function () {
   assert.strictEqual(s.given, 1); assert.strictEqual(s.due, 2);
   assert.strictEqual(Logic.weekKey('2026-11-27'), '2026-11-23'); assert.strictEqual(Logic.weekKey('2026-11-23'), '2026-11-23');
 });
+t('note highlights: short notes skipped, edits noticed, whitespace ignored', function () {
+  var long = 'The doctor came in and we talked for a while. '.repeat(12);
+  assert.strictEqual(Logic.highlightState({}, 'Short note.'), 'skip');
+  assert.strictEqual(Logic.highlightState({}, long), 'none');
+  var f = { highlights: { sig: Logic.noteSig(long), headline: 'x', at: '2026-11-30T21:00:00Z' } };
+  assert.strictEqual(Logic.highlightState(f, long), 'fresh');
+  assert.strictEqual(Logic.highlightState(f, long.replace(/ /g, '  ') + '\n'), 'fresh');
+  assert.strictEqual(Logic.highlightState(f, long + ' One more line.'), 'stale');
+});
+t('newNotes: others\' notes for this person, newest first, not seen, not mine', function () {
+  var h = function (at) { return { highlights: { headline: 'H', at: at, sig: 's' } }; };
+  var recs = [
+    { id: 'a', kind: 'update', for_profile_id: 'P', user_id: 'u2', fields: h('2026-11-30T20:00:00Z') },
+    { id: 'b', kind: 'visit', for_profile_id: 'P', user_id: 'u2', fields: h('2026-11-30T21:00:00Z') },
+    { id: 'c', kind: 'update', for_profile_id: 'P', user_id: 'me', fields: h('2026-11-30T22:00:00Z') },
+    { id: 'd', kind: 'update', for_profile_id: 'Q', user_id: 'u2', fields: h('2026-11-30T22:00:00Z') },
+    { id: 'e', kind: 'update', for_profile_id: 'P', user_id: 'u2', fields: { text: 'no highlights' } },
+    { id: 'f', kind: 'update', for_profile_id: 'P', user_id: 'u2', deleted: true, fields: h('2026-11-30T23:00:00Z') },
+    { id: 'g', kind: 'update', for_profile_id: 'P', user_id: 'u2', fields: h('2026-11-27T10:00:00Z') }
+  ];
+  assert.deepStrictEqual(Logic.newNotes(recs, 'P', 'me', {}, '2026-11-28T00:00:00Z').map(function (r) { return r.id; }), ['b', 'a']);
+  assert.deepStrictEqual(Logic.newNotes(recs, 'P', 'me', { b: 1 }, '2026-11-28T00:00:00Z').map(function (r) { return r.id; }), ['a']);
+});
+t('noteAlerts: one per note, no note words in the text', function () {
+  var recs = [{ id: 'a', kind: 'update', for_profile_id: 'P', user_id: 'u2', fields: { text: 'Creatinine 4', highlights: { headline: 'Kidneys', at: '2026-11-30T21:00:00Z', sig: 's' } } }];
+  var al = Logic.noteAlerts(recs, [{ id: 'P', person_name: 'Mom' }], '2026-11-30T00:00:00Z');
+  assert.strictEqual(al.length, 1); assert.strictEqual(al[0].key, 'note:a'); assert.strictEqual(al[0].author, 'u2');
+  assert.ok(al[0].text.indexOf('Mom') >= 0 && al[0].text.indexOf('Kidneys') < 0 && al[0].text.indexOf('Creatinine') < 0);
+  assert.strictEqual(Logic.noteAlerts(recs, [{ id: 'P', person_name: 'Mom' }], '2026-12-01T00:00:00Z').length, 0);
+});
 
 console.log(n + ' tests passed');

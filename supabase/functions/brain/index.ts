@@ -239,7 +239,7 @@ const labelPlainSchema = {
   },
 };
 
-type Mode = "label_plain" | "parse_recipe" | "parse_receipt" | "pantry_photo" | "estimate_plate" | "variations" | "diet_swaps" | "canonicalize" | "appointment_summary" | "meal_ideas" | "timing_questions" | "guidance" | "read_vitals" | "read_photo" | "fill_form" | "scribe" | "handoff" | "quick_log" | "ask_file";
+type Mode = "label_plain" | "parse_recipe" | "parse_receipt" | "pantry_photo" | "estimate_plate" | "variations" | "diet_swaps" | "canonicalize" | "appointment_summary" | "meal_ideas" | "timing_questions" | "guidance" | "read_vitals" | "read_photo" | "fill_form" | "scribe" | "handoff" | "quick_log" | "ask_file" | "highlights";
 
 /* ---------- current guidance: search trusted sites first, then answer in a fixed shape ---------- */
 // Web search stays on public health sources; the answer step cites them by number.
@@ -456,6 +456,29 @@ const handoffSchema = {
     summary: { type: "string", description: "3-5 plain sentences: how the time went, in the order that matters for the next caregiver" },
     watch: strList("Only things in the facts worth keeping an eye on: refused or skipped medicines, flagged output, readings marked irregular, open questions. Empty if none"),
     to_do: strList("Open to-dos and things to double-check, from the facts. Empty if none"),
+  },
+};
+const highlightsSchema = {
+  type: "object", additionalProperties: false, required: ["headline", "items", "suggestions", "double_check"],
+  properties: {
+    headline: { type: "string", description: "The note in at most 12 plain words, most important thing first" },
+    items: { type: "array", description: "3 to 7 highlights, most important first", items: {
+      type: "object", additionalProperties: false, required: ["tag", "text"],
+      properties: {
+        tag: { type: "string", enum: ["plan", "medicine", "numbers", "open", "next"], description: "plan: decided or going to happen; medicine: started, stopped or changed; numbers: readings and lab values; open: asked but not answered; next: the next step and when" },
+        text: { type: "string", description: "One short sentence, under 20 words, numbers and names exactly as written" },
+      } } },
+    suggestions: { type: "array", description: "Things the note says that belong in her file. Empty if none", items: {
+      type: "object", additionalProperties: false, required: ["kind", "name", "detail", "date", "value", "quote"],
+      properties: {
+        kind: { type: "string", enum: ["medication", "stay", "lab", "appointment", "contact", "condition"] },
+        name: { type: "string", description: "Medicine name, place of the stay, lab test, who the appointment is with, care-team member, or condition" },
+        detail: { ...nstr, description: "Dose, role, or what changed, if the note says. Null if not said" },
+        date: { ...nstr, description: "YYYY-MM-DD if the note gives or clearly implies a date (today, tomorrow). Null otherwise" },
+        value: { ...nstr, description: "Lab result as written, digits only (e.g. 4 or 2.4). Null for other kinds" },
+        quote: { type: "string", description: "The words in the note this comes from, copied exactly, under 25 words" },
+      } } },
+    double_check: strList("Anything that may be misspelled or misheard (a medicine name, a number), phrased so the family can confirm it. Empty if none"),
   },
 };
 const PHOTO_RULES = `You read photos for a family caring for an elderly relative. Wrong numbers are worse than no numbers: the family would rather take another photo.
@@ -775,6 +798,26 @@ ${facts}` }], "medium");
 
 Facts:
 ${facts}` }], "low");
+    }
+    case "highlights": {
+      // body.text: one family note (an update or a visit), her name and the family's names already
+      // replaced on the phone; body.meds: her medicine names; body.today. Design: step-note-highlights.md.
+      const text = String(body.text ?? "").slice(0, 30000);
+      if (text.trim().length < 50) throw new Error("No note sent.");
+      const meds = (body.meds ?? []).slice(0, 60).map((m: unknown) => String(m).slice(0, 80)).join(", ");
+      return await ask(highlightsSchema, [{ type: "text", text: `A family member wrote this note about the elderly relative they care for (often after a talk with a doctor or nurse, sometimes dictated, so it may ramble). Other family members will read your highlights instead of the whole note, and can still open the whole note.
+Rules:
+- Use only what the note says. Never add advice, a diagnosis, a cause, or what a number means for her health. Never soften or overstate what was said.
+- Keep every number, date and medicine name exactly as written. If a name or number may be misspelled or misheard, still use it and add it to double_check.
+- Compare medicine names with her current medicines below; a new one or a change is a "medicine" highlight and a medication suggestion.
+- "open" highlights are questions the family asked that were not answered, so they can be asked again.
+- Leave out small talk and feelings unless they change the plan. Plain, calm words a tired family member reads in 20 seconds.
+- Suggestions: only things clearly stated (a medicine started or ordered, a move to a hospital, rehab or other care, a lab value with its test, a dated appointment, a new care-team member, a new diagnosis). Never suggest stopping or changing a medicine unless the note says the clinician did. Each one quotes the note.
+Today is ${String(body.today ?? new Date().toISOString().slice(0, 10)).slice(0, 10)}.
+Her current medicines: ${meds || "none listed"}.
+
+Note:
+${text}` }], "medium");
     }
     case "read_photo": {
       const images: string[] = (body.images ?? [body.image]).filter(Boolean).slice(-6);

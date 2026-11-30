@@ -168,13 +168,14 @@ function fileUpdates(pid) {
   var rs = recordsOf(pid, ['update']).sort(byDateDesc);
   return '<div class="card writer-only"><label for="upText">Share an update with the family</label><textarea id="upText" rows="3" placeholder="Hospice nurse came at 2. Lungs clear, ankles more swollen than Monday."></textarea><div class="btn-row"><button class="btn sm" onclick="postUpdate(' + (pid ? '\'' + pid + '\'' : 'null') + ')">Post</button></div></div>' +
     (rs.length ? rs.map(function (r) {
-      return '<div class="card tappable" onclick="editRecord(\'' + r.id + '\')"><div class="muted">' + esc(fmtWhen(r.occurred_at || r.updated_at, true)) + ' · ' + esc(whoName(r.user_id)) + '</div>' + (r.title ? '<b>' + esc(r.title) + '</b>' : '') + '<div class="prewrap">' + esc((r.fields || {}).text || '') + '</div></div>';
+      return '<div class="card tappable" onclick="editRecord(\'' + r.id + '\')"><div class="muted">' + esc(fmtWhen(r.occurred_at || r.updated_at, true)) + ' · ' + esc(whoName(r.user_id)) + '</div>' + (r.title ? '<b>' + esc(r.title) + '</b>' : '') + hlOrText(r, (r.fields || {}).text) + '</div>';
     }).join('') : '<p class="muted">No updates yet.</p>');
 }
 function postUpdate(pid) {
   var t = document.getElementById('upText').value.trim(); if (!t) return toast('Write something first');
+  var made = null;
   DB.put('records', { kind: 'update', for_profile_id: pid, title: '', occurred_at: new Date().toISOString(), fields: { text: t } })
-    .then(loadAll).then(function () { toast('Posted'); refresh(); if (Sync.enabled()) syncNow(); noteOfferSheet(pid, t, '', new Date().toISOString()); }).catch(function (e) { toast(e.message); });
+    .then(function (rec) { made = rec; return loadAll(); }).then(function () { toast('Posted'); refresh(); if (Sync.enabled()) syncNow(); if (made) hlMake((State.records || []).find(function (x) { return x.id === made.id; })); noteOfferSheet(pid, t, '', new Date().toISOString()); }).catch(function (e) { toast(e.message); });
 }
 
 /* ---------- From your note ----------
@@ -260,7 +261,8 @@ function editRecord(id, kind, pid) {
   if (!r && (kind === 'medication' || kind === 'lab' || kind === 'visit' || kind === 'exercise')) titleField = '<div class="btn-row writer-only"><button type="button" class="btn sm ghost" onclick="snapIt(' + (pid ? '\'' + pid + '\'' : 'null') + ',\'' + kind + '\')">' + icon('camera') + ' From a photo</button></div>' + titleField;
   if (!r && kind === 'visit') titleField = titleField.replace('</button></div>', '</button><button type="button" class="btn sm ghost" onclick="scribeIt(' + (pid ? '\'' + pid + '\'' : 'null') + ')">' + icon('mic') + ' Scribe it</button></div>');
   if (kind === 'medication') titleField += '<div class="btn-row writer-only">' + (r ? '<button type="button" class="btn sm ghost" onclick="refreshLabelNow(\'' + r.id + '\')">' + icon('update') + ' Refresh the label</button>' : '<button type="button" class="btn sm ghost" onclick="fillFromLabel()">Fill from the FDA label</button>') + '</div><div class="muted" id="labelHint" aria-live="polite"></div>';
-  var checkBox = r ? checkBoxHtml(r) : '';
+  var checkBox = (r ? checkBoxHtml(r) : '') + (r && NOTE_TEXT_FIELDS[kind] ? hlBox(r, { full: true }) : '');
+  if (r && NOTE_TEXT_FIELDS[kind]) hlMarkSeen(r.id);
   openSheet('<h2 style="margin-top:0">' + (r ? '' : 'Add ') + esc(K.label) + '</h2>' + checkBox + titleField +
     (dateType ? '<label for="rWhen">' + (kind === 'lab' ? 'Date of the test' : 'When') + '</label><input id="rWhen" type="' + (dateType === 'date' ? 'date' : 'datetime-local') + '" value="' + dateVal + '">' : '') +
     (kind === 'medication' ? medFormGroups(K.fields, fl, field) : K.fields.map(field).join('')) + extraFieldsHtml(fl.extra) +
@@ -398,6 +400,7 @@ function saveRecord(id, kind, pid, force) {
     if (saved) { draftClear(id, kind, pid); if (kind === 'medication') labelInBackground(saved); }
     if (saved && kind === 'visit' && S.scribe && S.scribe.pendingClear) { scribeClear(); S.scribe = null; }
     return (!id && saved ? snapAfterSave(saved) : Promise.resolve()).then(loadAll).then(function () {
+      if (saved && NOTE_TEXT_FIELDS[kind]) hlMake((State.records || []).find(function (x) { return x.id === saved.id; }));
       var offered = saved && NOTE_TEXT_FIELDS[kind] && noteOfferSheet(saved.for_profile_id || null, noteTextOf(kind, title, fields), noteBefore, when);
       if (offered) { /* the offers sheet replaces this one; photos can be attached by opening the entry */ }
       else if (!id && saved && Sync.enabled() && (kind === 'visit' || kind === 'document' || kind === 'lab')) { editRecord(saved.id); toast('Saved. Attach photos or PDFs below.'); }
