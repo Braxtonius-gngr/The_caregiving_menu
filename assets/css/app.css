@@ -525,3 +525,12 @@ details.sumrow > .card:last-child { border-radius: 0 0 var(--radius-l) var(--rad
 .hl-ai { margin: 0; }
 .hl-whole summary { cursor: pointer; color: var(--action-text); font-weight: 650; min-height: 32px; }
 .hl-today .hl { background: var(--surface-sunken); }
+
+/* Record a conversation */
+.rec-dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: var(--danger, #c0392b); vertical-align: middle; }
+.rec-live .rec-dot, .rec-banner .rec-dot { animation: recPulse 1.4s ease-in-out infinite; }
+@keyframes recPulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .rec-live .rec-dot, .rec-banner .rec-dot { animation: none; } }
+.rec-live { font-size: 1.15rem; display: flex; align-items: center; gap: 8px; }
+.rec-banner { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; border: 2px solid var(--danger, #c0392b); }
+.audio-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 100%; height: 100%; font-size: .8rem; }

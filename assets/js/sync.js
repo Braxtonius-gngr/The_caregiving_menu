@@ -189,7 +189,7 @@ var Sync = (function () {
           res[i + 1].filter(function (e) { return e[sl.data] && !e[sl.path]; }).forEach(function (e) {
             chain = chain.then(function (n) {
               // File names start with the record id, so deleting the record removes every photo it had.
-              var mime = e.mime || 'image/jpeg', ext = mime === 'application/pdf' ? '.pdf' : '.jpg';
+              var mime = e.mime || 'image/jpeg', ext = mime === 'application/pdf' ? '.pdf' : /^audio\/webm/.test(mime) ? '.webm' : /^audio\//.test(mime) ? '.m4a' : '.jpg';
               var path = hid + '/' + PHOTO_STORES[store] + '/' + e.id + sl.tag + '-' + Date.now().toString(36) + ext;
               var uploaded = false;
               return dataUrlToBlob(e[sl.data]).then(function (blob) {

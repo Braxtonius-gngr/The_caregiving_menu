@@ -30,7 +30,7 @@ function renderHome(arg) {
   // One alarm colour: red only for what crossed a number the care team gave; trends, refills and reminders are amber.
   if (urgent.length) html += '<div class="card attention" role="alert"><h3>' + icon('alert') + ' Needs attention</h3>' + urgent.map(item).join('') + '</div>';
   if (worth.length) html += '<div class="card worth" role="status"><h3>Worth a look</h3>' + worth.map(item).join('') + '</div>';
-  html += hlTodayCard(pid);
+  html += recBanner() + hlTodayCard(pid);
   html += todayMeds(pid, day, plan);
   html += captureRow(pid);
   // Below the urgent part, a wide screen shows the rest in two columns (one column on a phone, same order).
@@ -71,7 +71,8 @@ function catchUpLink(pid) { return '<button class="linkish today-catch" onclick=
 function captureRow(pid) {
   return '<div class="capture writer-only"><button class="btn" onclick="snapIt(' + pidArg(pid) + ')">' + icon('camera') + ' Snap it</button>' +
     '<button class="btn icon" onclick="sayIt(' + pidArg(pid) + ')" aria-label="Say it" title="Say it">' + icon('mic') + '</button>' +
-    '<button class="btn icon" onclick="scribeIt(' + pidArg(pid) + ')" aria-label="Scribe a visit" title="Scribe a visit">' + icon('note') + '</button></div>';
+    '<button class="btn icon" onclick="scribeIt(' + pidArg(pid) + ')" aria-label="Scribe a visit" title="Scribe a visit">' + icon('note') + '</button>' +
+    '<button class="btn icon rec-btn" onclick="recordIt(' + pidArg(pid) + ')" aria-label="Record a conversation" title="Record a conversation"><span class="rec-dot" aria-hidden="true"></span></button></div>';
 }
 
 /* ---------- needs attention ---------- */

@@ -463,6 +463,7 @@ document.addEventListener('DOMContentLoaded', function () {
   Promise.all([DB.meta('active_profile'), DB.meta('simple_mode')]).then(function (m) { State.activeProfile = m[0]; State.simple = m[1]; return loadAll(); }).then(function () {
     applySimpleChrome();
     showScreen('home');
+    if (typeof recRecover === 'function') recRecover();
     if (typeof notifyOpenFromUrl === 'function') notifyOpenFromUrl();
     handleShareTarget();
     startAutoSync();

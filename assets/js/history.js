@@ -130,7 +130,7 @@ function extraPhotosSection(entryId, store) {
   store = store || 'diary_entries';
   var list = extraPhotosOf(entryId);
   return '<h3>' + (store === 'records' ? 'Photos and PDFs' : 'More photos') + '</h3><div class="photo-strip" id="xStrip">' + list.map(function (p) {
-    return '<div class="photo-tile"><button type="button" class="photo-btn" aria-label="View ' + (p.mime === 'application/pdf' ? 'PDF ' + esc(p.file_name || '') : 'photo') + '" onclick="viewExtraPhoto(\'' + p.id + '\')">' + (p.mime === 'application/pdf' ? '<span class="pdf-tile">' + icon('doc') + ' <br>' + esc((p.file_name || 'PDF').slice(0, 14)) + '</span>' : '<img class="photo-thumb" alt="" data-photo="' + p.id + '" data-store="entry_photos"' + (p.photo_data ? ' src="' + esc(p.photo_data) + '"' : '') + '>') + '</button>' +
+    return '<div class="photo-tile"><button type="button" class="photo-btn" aria-label="' + (/^audio\//.test(p.mime || '') ? 'Play recording' : 'View ' + (p.mime === 'application/pdf' ? 'PDF ' + esc(p.file_name || '') : 'photo')) + '" onclick="viewExtraPhoto(\'' + p.id + '\')">' + (/^audio\//.test(p.mime || '') ? '<span class="audio-tile">' + icon('mic') + ' Play</span>' : p.mime === 'application/pdf' ? '<span class="pdf-tile">' + icon('doc') + ' <br>' + esc((p.file_name || 'PDF').slice(0, 14)) + '</span>' : '<img class="photo-thumb" alt="" data-photo="' + p.id + '" data-store="entry_photos"' + (p.photo_data ? ' src="' + esc(p.photo_data) + '"' : '') + '>') + '</button>' +
       '<button type="button" class="icon-btn writer-only" aria-label="Remove photo" onclick="removeExtraPhoto(\'' + p.id + '\',\'' + entryId + '\')">&times;</button></div>';
   }).join('') + '</div>' +
     '<div class="btn-row writer-only"><button type="button" class="btn ghost sm" onclick="document.getElementById(\'xCam\').click()">' + icon('camera') + ' Take another</button><button type="button" class="btn ghost sm" onclick="document.getElementById(\'xLib\').click()">' + icon('image') + ' Add photos</button></div>' +
@@ -166,6 +166,7 @@ function removeExtraPhoto(id, entryId) {
 }
 function viewExtraPhoto(id) {
   var p = (State.entryPhotos || []).find(function (x) { return x.id === id; }); if (!p) return;
+  if (/^audio\//.test(p.mime || '')) return recPlay(p);
   if (p.mime === 'application/pdf') {
     toast('Opening ' + (p.file_name || 'PDF') + '...');
     return Sync.photoSrc(p, 'entry_photos').then(function (src) { if (!src) return toast('This PDF is not available offline yet'); return fetch(src).then(function (r) { return r.blob(); }).then(function (b) { window.open(URL.createObjectURL(new Blob([b], { type: 'application/pdf' })), '_blank'); }); });

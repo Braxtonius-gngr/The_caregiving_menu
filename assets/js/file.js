@@ -141,7 +141,7 @@ function fileVisits(pid) {
   var upcoming = rs.filter(function (r) { return r.occurred_at > now; }).sort(function (a, b) { return a.occurred_at < b.occurred_at ? -1 : 1; });
   var past = rs.filter(function (r) { return !(r.occurred_at > now); }).sort(byDateDesc);
   var card = function (r) { var fl = r.fields || {}; return recordCard(r, esc(fmtWhen(r.occurred_at, true)) + (fl.where ? ' · ' + esc(fl.where) : ''), esc([fl.why, fl.changed ? 'Changed: ' + fl.changed : ''].filter(Boolean).join(' · ').slice(0, 160))); };
-  return '<div class="row between"><h2>Visits</h2><span>' + addBtn('visit', pid) + ' <button class="btn sm ghost writer-only" onclick="scribeIt(' + (pid ? '\'' + pid + '\'' : 'null') + ')">' + icon('mic') + ' Scribe</button></span></div>' +
+  return '<div class="row between"><h2>Visits</h2><span>' + addBtn('visit', pid) + ' <button class="btn sm ghost writer-only" onclick="scribeIt(' + (pid ? '\'' + pid + '\'' : 'null') + ')">' + icon('mic') + ' Scribe</button> <button class="btn sm ghost writer-only" onclick="recordIt(' + (pid ? '\'' + pid + '\'' : 'null') + ')"><span class="rec-dot" aria-hidden="true"></span> Record</button></span></div>' +
     (upcoming.length ? '<h3>Coming up</h3>' + upcoming.map(card).join('') : '') +
     '<h3>Past visits</h3>' + (past.length ? past.map(card).join('') : '<p class="muted">After each visit, note what they said and what changed, and photograph the After Visit Summary.</p>');
 }
@@ -168,7 +168,8 @@ function fileUpdates(pid) {
   var rs = recordsOf(pid, ['update']).sort(byDateDesc);
   return '<div class="card writer-only"><label for="upText">Share an update with the family</label><textarea id="upText" rows="3" placeholder="Hospice nurse came at 2. Lungs clear, ankles more swollen than Monday."></textarea><div class="btn-row"><button class="btn sm" onclick="postUpdate(' + (pid ? '\'' + pid + '\'' : 'null') + ')">Post</button></div></div>' +
     (rs.length ? rs.map(function (r) {
-      return '<div class="card tappable" onclick="editRecord(\'' + r.id + '\')"><div class="muted">' + esc(fmtWhen(r.occurred_at || r.updated_at, true)) + ' · ' + esc(whoName(r.user_id)) + '</div>' + (r.title ? '<b>' + esc(r.title) + '</b>' : '') + hlOrText(r, (r.fields || {}).text) + '</div>';
+      return '<div class="card tappable" onclick="editRecord(\'' + r.id + '\')"><div class="muted">' + esc(fmtWhen(r.occurred_at || r.updated_at, true)) + ' · ' + esc(whoName(r.user_id)) + '</div>' + (r.title ? '<b>' + esc(r.title) + '</b>' : '') + hlOrText(r, (r.fields || {}).text) +
+        extraPhotosOf(r.id).filter(function (p) { return /^audio\//.test(p.mime || ''); }).map(function (p) { return '<div class="btn-row"><button class="btn sm" onclick="event.stopPropagation(); viewExtraPhoto(\'' + p.id + '\')">' + icon('mic') + ' Play recording</button></div>'; }).join('') + '</div>';
     }).join('') : '<p class="muted">No updates yet.</p>');
 }
 function postUpdate(pid) {
