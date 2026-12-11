@@ -282,7 +282,11 @@ for (const { t } of tables) {
   // Text columns limited by a check ("type in ('a', 'b')") get the first allowed value.
   const checks = (await db.query(`select pg_get_constraintdef(oid) d from pg_constraint where conrelid = $1::regclass and contype = 'c'`, [t])).rows.map(r => r.d);
   const allowed = (col) => { const d = checks.find(x => x.includes(col)); const m = d && d.match(/'([^']+)'/); return m ? `'${m[1]}'` : null; };
-  const names = ['household_id'].concat(need.map(c => c.c)), vals = [`'${hid}'`].concat(need.map(c => (c.d === 'text' && allowed(c.c)) || sample[c.d] || `'x'`));
+  // Columns that point at a user (auth.users) get a real member of family A, so the foreign key holds.
+  const userCols = (await db.query(`select a.attname c from pg_constraint k join pg_attribute a on a.attrelid = k.conrelid and a.attnum = any(k.conkey) where k.conrelid = $1::regclass and k.contype = 'f' and k.confrelid = 'auth.users'::regclass`, [t])).rows.map(r => r.c);
+  // Set them even when they default to auth.uid(): seeding runs as the owner, where that is not a member of A.
+  const fill = need.concat(cols.filter(c => userCols.includes(c.c) && !need.includes(c)));
+  const names = ['household_id'].concat(fill.map(c => c.c)), vals = [`'${hid}'`].concat(fill.map(c => (userCols.includes(c.c) && `'${U.me}'`) || (c.d === 'text' && allowed(c.c)) || sample[c.d] || `'x'`));
   try { await db.exec(`insert into ${t} (${names.join(',')}) values (${vals.join(',')})`); }
   catch (e) { assert.fail(`could not seed ${t} for the sweep: ${e.message}`); }
 }
