@@ -1509,17 +1509,40 @@ var PACKS = {
   'Heart-healthy (AHA)': { targets: { sodium_mg: 2300 }, rules: [{ kind: 'limit_nutrient', nutrient: 'sodium_mg', max_per_serving: 700, severity: 'soft', reason: 'AHA: under 2300 mg/day, ideally 1500' }, { kind: 'limit_nutrient', nutrient: 'fat_g', max_per_serving: 25, severity: 'soft', reason: 'watch saturated fat' }] },
   'Low sodium (1500)': { targets: { sodium_mg: 1500 }, rules: [{ kind: 'limit_nutrient', nutrient: 'sodium_mg', max_per_serving: 500, severity: 'hard', reason: 'AHA ideal limit 1500 mg/day' }] },
   'Prediabetes (ADA)': { targets: { sugar_g: 25 }, rules: [{ kind: 'limit_nutrient', nutrient: 'sugar_g', max_per_serving: 12, severity: 'soft', reason: 'ADA: limit added sugars' }, { kind: 'limit_nutrient', nutrient: 'carbs_g', max_per_serving: 60, severity: 'soft', reason: 'carbs per meal' }] },
-  'Kidney-aware (NKF)': { targets: { potassium_mg: 2500, sodium_mg: 2000 }, rules: [{ kind: 'limit_nutrient', nutrient: 'potassium_mg', max_per_serving: 700, severity: 'soft', reason: 'NKF: discuss potassium with nephrologist' }, { kind: 'limit_nutrient', nutrient: 'sodium_mg', max_per_serving: 600, severity: 'soft', reason: 'NKF sodium guidance' }] }
+  'Kidney-aware (NKF)': { targets: { potassium_mg: 2500, sodium_mg: 2000 }, rules: [{ kind: 'limit_nutrient', nutrient: 'potassium_mg', max_per_serving: 700, severity: 'soft', reason: 'NKF: discuss potassium with nephrologist' }, { kind: 'limit_nutrient', nutrient: 'sodium_mg', max_per_serving: 600, severity: 'soft', reason: 'NKF sodium guidance' }] },
+  'Renal-friendly remix (stage 5 CKD + diabetes)': {
+    targets: { potassium_mg: 2000, sodium_mg: 2000, protein_g: 45, carbs_g: 150, sugar_g: 25 },
+    rules: [
+      { kind: 'limit_nutrient', nutrient: 'potassium_mg', max_per_serving: 500, severity: 'hard', reason: 'DaVita stage 5 non-dialysis: avoid highest potassium foods' },
+      { kind: 'limit_nutrient', nutrient: 'sodium_mg', max_per_serving: 600, severity: 'soft', reason: 'sodium raises fluid and blood pressure' },
+      { kind: 'limit_nutrient', nutrient: 'protein_g', max_per_serving: 20, severity: 'soft', reason: 'DaVita: 0.6-0.75 g protein per kg per day' },
+      { kind: 'limit_nutrient', nutrient: 'carbs_g', max_per_serving: 45, severity: 'soft', reason: 'ADA: steady carbs, about 30-45 g per meal' }
+    ],
+    avoid: ['banana', 'avocado', 'orange', 'orange juice', 'potato', 'tomato', 'tomato sauce', 'beans', 'dried fruit', 'cantaloupe', 'honeydew', 'milk', 'yogurt', 'nuts', 'cheese', 'chocolate', 'salt substitute', 'star fruit', 'cola'],
+    note: 'Starting point from DaVita stage 5 guidelines plus diabetes carb control. Her kidney doctor or renal dietitian sets the real numbers.'
+  }
 };
+function packSummary(pack) {
+  var s = pack.rules.map(function (r) { return r.nutrient.replace('_', ' ') + ' ≤ ' + r.max_per_serving; }).join(', ');
+  if (pack.avoid) s += '; avoid ' + pack.avoid.length + ' high-potassium/phosphorus foods';
+  return esc(s) + (pack.note ? '<br>' + esc(pack.note) : '');
+}
 function starterPacks(pid) {
   openSheet('<h2 style="margin-top:0">Starter packs</h2><p class="muted">Pre-filled, editable rule sets based on public guidelines. They are a starting point for a conversation with a doctor or dietitian, not a prescription.</p>' +
-    Object.keys(PACKS).map(function (n) { return '<div class="card row between"><div><b>' + esc(n) + '</b><div class="muted">' + PACKS[n].rules.map(function (r) { return r.nutrient.replace('_', ' ') + ' ≤ ' + r.max_per_serving; }).join(', ') + '</div></div><button class="btn sm" onclick="applyPack(\'' + pid + '\',\'' + esc(n) + '\')">Apply</button></div>'; }).join('') +
-    '<div class="btn-row"><button class="btn ghost" onclick="closeSheet()">Close</button></div>');
+    Object.keys(PACKS).map(function (n) { return '<div class="card row between"><div><b>' + esc(n) + '</b><div class="muted">' + packSummary(PACKS[n]) + '</div></div><button class="btn sm" onclick="applyPack(\'' + pid + '\',\'' + esc(n) + '\')">Apply</button></div>'; }).join('') +
+    '<div class="btn-row"><button class="btn ghost" onclick="loadRenalRecipes()">Add renal-friendly recipes</button><button class="btn ghost" onclick="closeSheet()">Close</button></div>');
 }
 function applyPack(pid, name) {
   var pack = PACKS[name]; var p = State.profiles.find(function (x) { return x.id === pid; });
   p.daily_targets = Object.assign({}, p.daily_targets || {}, pack.targets);
-  Promise.all([DB.put('diet_profiles', p)].concat(pack.rules.map(function (r) { return DB.put('profile_rules', Object.assign({ profile_id: pid, source: 'starter pack: ' + name }, r)); }))).then(function () { closeSheet(); toast('Applied'); return loadAll(); }).then(refresh);
+  var src = 'starter pack: ' + name;
+  var avoids = (pack.avoid || []).reduce(function (c, ingName) {
+    return c.then(function () { return ensureIngredient(ingName); }).then(function (ing) {
+      var dup = State.rules && State.rules.some(function (r) { return r.profile_id === pid && r.kind === 'avoid_ingredient' && r.ingredient_id === ing.id; });
+      return dup ? null : DB.put('profile_rules', { profile_id: pid, kind: 'avoid_ingredient', ingredient_id: ing.id, severity: 'hard', reason: 'high potassium or phosphorus', source: src });
+    });
+  }, Promise.resolve());
+  Promise.all([DB.put('diet_profiles', p), avoids].concat(pack.rules.map(function (r) { return DB.put('profile_rules', Object.assign({ profile_id: pid, source: src }, r)); }))).then(function () { closeSheet(); toast('Applied'); return loadAll(); }).then(refresh);
 }
 function listIngredients() {
   openSheet('<h2 style="margin-top:0">Ingredients</h2>' + State.ingredients.slice().sort(function (a, b) { return a.name.localeCompare(b.name); }).map(function (i) {

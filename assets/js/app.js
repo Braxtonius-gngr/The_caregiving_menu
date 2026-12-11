@@ -339,6 +339,76 @@ function syncNow() {
   }).then(function () { if (!lastSyncError) dot.classList.remove('err'); });
 }
 
+/* ---------- renal-friendly starter recipes (stage 5 CKD non-dialysis + type 2 diabetes) ---------- */
+var RENAL_INGS = [
+  // name, category, kcal, protein, carbs, fat, fiber, sodium, sugar, potassium (per 100 g, USDA approx.)
+  ['chicken thigh', 'meat', 177, 24, 0, 8.4, 0, 95, 0, 240], ['ground turkey', 'meat', 150, 19, 0, 8, 0, 70, 0, 230],
+  ['pork chop', 'meat', 172, 21, 0, 9, 0, 55, 0, 350], ['ground beef', 'meat', 215, 18.6, 0, 15, 0, 66, 0, 290],
+  ['tilapia', 'seafood', 96, 20, 0, 1.7, 0, 52, 0, 302], ['egg', 'dairy', 143, 12.6, 0.7, 9.5, 0, 142, 0.4, 138],
+  ['egg white', 'dairy', 52, 10.9, 0.7, 0.2, 0, 166, 0.7, 163], ['butter', 'dairy', 717, 0.9, 0.1, 81, 0, 11, 0.1, 24],
+  ['cream cheese', 'dairy', 350, 6, 5.5, 34, 0, 314, 3.8, 132], ['sour cream', 'dairy', 198, 2.4, 4.6, 19, 0, 31, 3.4, 125],
+  ['white rice', 'pantry', 365, 7.1, 80, 0.7, 1.3, 5, 0.1, 115], ['pasta', 'pantry', 371, 13, 75, 1.5, 3.2, 6, 2.7, 223],
+  ['white bread', 'bakery', 266, 7.6, 50, 3.3, 2.4, 477, 5.7, 117], ['hamburger bun', 'bakery', 279, 9.5, 50, 4.3, 2, 470, 6, 130],
+  ['dinner roll', 'bakery', 290, 9, 50, 6, 2, 450, 5, 120], ['cream of wheat', 'pantry', 370, 11, 77, 1.5, 2.6, 5, 0.3, 120],
+  ['green beans', 'produce', 31, 1.8, 7, 0.2, 2.7, 6, 3.3, 211], ['cabbage', 'produce', 25, 1.3, 5.8, 0.1, 2.5, 18, 3.2, 170],
+  ['cauliflower', 'produce', 25, 1.9, 5, 0.3, 2, 30, 1.9, 299], ['zucchini', 'produce', 17, 1.2, 3.1, 0.3, 1, 8, 2.5, 261],
+  ['bell pepper', 'produce', 31, 1, 6, 0.3, 2.1, 4, 4.2, 211], ['yellow onion', 'produce', 40, 1.1, 9.3, 0.1, 1.7, 4, 4.2, 146],
+  ['cucumber', 'produce', 15, 0.7, 3.6, 0.1, 0.5, 2, 1.7, 147], ['carrot', 'produce', 41, 0.9, 9.6, 0.2, 2.8, 69, 4.7, 320],
+  ['celery', 'produce', 16, 0.7, 3, 0.2, 1.6, 80, 1.3, 260], ['lettuce', 'produce', 14, 0.9, 3, 0.1, 1.2, 10, 2, 141],
+  ['apple', 'produce', 52, 0.3, 14, 0.2, 2.4, 1, 10, 107], ['grapes', 'produce', 69, 0.7, 18, 0.2, 0.9, 2, 16, 191],
+  ['blueberries', 'produce', 57, 0.7, 14, 0.3, 2.4, 1, 10, 77], ['lemon', 'produce', 29, 1.1, 9.3, 0.3, 2.8, 2, 2.5, 138],
+  ['garlic', 'produce', 149, 6.4, 33, 0.5, 2.1, 17, 1, 401], ['ginger', 'produce', 80, 1.8, 18, 0.8, 2, 13, 1.7, 415],
+  ['olive oil', 'pantry', 884, 0, 0, 100, 0, 2, 0, 1], ['mayonnaise', 'pantry', 680, 1, 0.6, 75, 0, 635, 0.6, 20],
+  ['rice vinegar', 'pantry', 18, 0, 0.04, 0, 0, 2, 0, 2], ['honey', 'pantry', 304, 0.3, 82, 0, 0.2, 4, 82, 52],
+  ['black pepper', 'spice', 251, 10, 64, 3.3, 25, 20, 0.6, 1329], ['salt-free seasoning', 'spice', 250, 10, 55, 3, 20, 20, 5, 1000]
+];
+var RENAL_RECIPES = [
+  { title: 'Lemon herb chicken with rice and green beans', servings: 4, meal_type: ['dinner'], prep_min: 10, cook_min: 25,
+    lines: '1.5 lb chicken thigh, no solution added\n2 tbsp olive oil\n1 lemon, juiced\n3 cloves garlic, minced\n1 tsp salt-free seasoning\n0.5 tsp black pepper\n2.5 cup white rice, cooked\n2 cup green beans, steamed',
+    steps: ['Toss chicken with oil, lemon, garlic, seasoning and pepper.', 'Bake at 400°F for 22-25 minutes, to 165°F inside.', 'Serve 2-3 oz chicken with 2/3 cup rice and 1/2 cup green beans.'] },
+  { title: 'Veggie egg scramble with toast', servings: 1, meal_type: ['breakfast'], prep_min: 5, cook_min: 5,
+    lines: '1 egg\n2 egg white\n0.25 cup bell pepper, diced\n2 tbsp yellow onion, diced\n1 tsp butter\n1 slice white bread',
+    steps: ['Soften pepper and onion in butter.', 'Add egg and whites, scramble.', 'Serve with buttered toast.'] },
+  { title: 'Chicken salad with grapes', servings: 2, meal_type: ['lunch'], prep_min: 10, cook_min: 0,
+    lines: '1 cup chicken thigh, cooked and chopped\n2 tbsp mayonnaise\n1 celery, chopped\n0.25 cup grapes, halved\n4 slice white bread',
+    steps: ['Mix chicken, mayo, celery, grapes, pepper and a squeeze of lemon.', 'Serve 1/2 cup on white bread or lettuce.'] },
+  { title: 'Cabbage and turkey stir-fry', servings: 4, meal_type: ['dinner'], prep_min: 10, cook_min: 15,
+    lines: '1 lb ground turkey\n4 cup cabbage, sliced\n1 bell pepper, sliced\n1 yellow onion, sliced\n2 cloves garlic\n1 tbsp ginger, grated\n2 tbsp rice vinegar\n1 tbsp honey\n1 tbsp olive oil\n2 cup white rice, cooked',
+    steps: ['Brown turkey in oil.', 'Add vegetables, garlic and ginger; cook until tender.', 'Finish with vinegar and honey. No soy sauce.', 'Serve 1 cup over 1/2 cup rice.'] },
+  { title: 'Garlic baked fish with pasta and cauliflower', servings: 2, meal_type: ['dinner'], prep_min: 5, cook_min: 15,
+    lines: '6 oz tilapia\n1 tbsp butter, melted\n1 clove garlic, minced\n0.5 lemon\n1 cup pasta, cooked\n1 cup cauliflower, steamed\n1 tsp olive oil',
+    steps: ['Brush fish with butter, garlic and lemon; add paprika and dill.', 'Bake at 400°F for 12-15 minutes.', 'Serve with oiled pasta and cauliflower.'] },
+  { title: 'Pork chop with apples and onions', servings: 2, meal_type: ['dinner'], prep_min: 5, cook_min: 15,
+    lines: '8 oz pork chop, no solution added\n1 apple, sliced\n0.5 yellow onion, sliced\n1 tbsp butter\n1 cup carrot, sliced and boiled\n2 dinner roll',
+    steps: ['Season chops with pepper and sage; sear 4 minutes a side.', 'Cook apple and onion in butter with cinnamon until soft.', 'Serve with boiled carrots and a roll.'] },
+  { title: 'Homemade chicken rice soup (no store broth)', servings: 6, meal_type: ['lunch', 'dinner'], prep_min: 15, cook_min: 55,
+    lines: '1 lb chicken thigh, no solution added\n1 yellow onion, diced\n2 carrot, sliced\n2 celery, sliced\n2 cloves garlic\n0.5 cup white rice\n1 lemon',
+    steps: ['Simmer chicken, onion, carrot, celery and garlic in 8 cups water with bay leaf and thyme, 40 minutes.', 'Shred chicken, add rice, cook 15 minutes.', 'Finish with lemon and pepper. Freezes well.'] },
+  { title: 'Burger with cucumber salad', servings: 4, meal_type: ['dinner'], prep_min: 10, cook_min: 10,
+    lines: '12 oz ground beef\n4 hamburger bun\n4 leaf lettuce\n1 cucumber, sliced\n0.25 yellow onion, sliced\n2 tbsp rice vinegar\n2 tsp mayonnaise',
+    steps: ['Season 3 oz patties with onion powder, garlic and pepper; cook to 160°F.', 'Serve on a bun with lettuce, onion and a little mayo.', 'Cucumber salad: cucumber, onion, rice vinegar, pinch of sugar, dill.'] },
+  { title: 'Cream of wheat with blueberries', servings: 1, meal_type: ['breakfast'], prep_min: 1, cook_min: 3,
+    lines: '3 tbsp cream of wheat\n0.33 cup blueberries\n1 tsp butter',
+    steps: ['Cook cream of wheat in water per box (no milk, no salt).', 'Top with butter and blueberries.'] }
+];
+function loadRenalRecipes() {
+  var cols = ['kcal_100g', 'protein_g', 'carbs_g', 'fat_g', 'fiber_g', 'sodium_mg', 'sugar_g', 'potassium_mg'];
+  Promise.all(RENAL_INGS.map(function (row) {
+    if (State.ingredients.some(function (x) { return x.name === row[0]; })) return null;
+    var rec = { name: row[0], category: row[1], aliases: [], nutrition_source: 'usda' };
+    cols.forEach(function (c, i) { rec[c] = row[i + 2]; });
+    return DB.put('ingredients', rec);
+  })).then(function () { return loadAll(); }).then(function () {
+    var c = Promise.resolve();
+    RENAL_RECIPES.forEach(function (r) {
+      if (State.recipes.some(function (x) { return x.title === r.title; })) return;
+      var rec = { title: r.title, servings: r.servings, cuisine: 'American', meal_type: r.meal_type, prep_min: r.prep_min, cook_min: r.cook_min, notes: 'Renal-friendly remix starter recipe. Low potassium and phosphorus, no added salt, steady carbs. Check with her doctor or renal dietitian.', steps: r.steps, source_type: 'manual', times_cooked: 0 };
+      c = c.then(function () { return saveRecipeWithLines(rec, r.lines.split('\n').map(Units.parseLine)); });
+    });
+    return c;
+  }).then(function () { return loadAll(); }).then(function () { toast('Renal recipes added'); refresh(); }).catch(function (e) { toast(e.message); });
+}
+
 /* ---------- sample data ---------- */
 function loadSample() {
   var ings = [
