@@ -77,15 +77,14 @@ Try it without any setup: **Settings → This phone only → Load sample data**.
    scripts/setup-supabase.sh <project-ref>
    ```
 
-   It creates the tables, privacy rules and photo bucket, deploys the cloud functions, and stores your Anthropic key (and optional free USDA key) as project secrets. Add `--dry-run` to see the steps first.
+   It creates the tables, privacy rules and photo bucket, deploys all four cloud functions (`brain`, `lookup`, `account`, `notify`), and stores your Anthropic key, the optional free USDA key and the optional push keys as project secrets. Add `--dry-run` to see the steps first.
 3. In the Supabase dashboard, under Authentication > URL Configuration, set the Site URL to where the app lives and add it to the Redirect URLs. To offer Google sign-in, turn on the Google provider there too.
 4. Open the app, go to **Settings > Cloud sync**, paste the project URL and the anon (public) key, then sign in.
 5. Under **Settings > Family**, tap **Invite a caregiver** (can log) or **Invite a viewer** (read only) and send the link. Opening it on their phone connects the app; once they sign in they join your family and are asked for their name. Owners can change roles, remove people, add a second owner and cancel old links from the same screen.
 
 Optional:
 
-- **Phone notifications:** deploy the `notify` function and set `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_JWK` as project secrets. A scheduled job runs it every 10 minutes. On iPhone, notifications only work once the app is added to the home screen.
-- **Your data screen:** deploy the `account` function for export, leave, and delete.
+- **Phone notifications:** give the setup script the push key pair (`VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_JWK`) when it asks, or set them as project secrets later. The public half must match `VAPID_PUBLIC_KEY` in `assets/js/config.js`. A scheduled job runs the `notify` function every 10 minutes. On iPhone, notifications only work once the app is added to the home screen.
 - **Phone number checks:** add `TWILIO_ACCOUNT_SID` and `TWILIO_AUTH_TOKEN`; the `lookup` function uses Twilio Lookup v2. Without them the app only checks the digit count.
 
 The anon key is meant to be public; row-level security keeps each family's data private. The AI function uses Claude Opus 5.5 by default (`CLAUDE_MODEL` overrides it) and only signed-in family members can call it. Each call is counted in the family AI balance.
