@@ -268,9 +268,7 @@ Inferred from the welcome screen, the tab order and the last several migrations,
 Proposed next steps, for you to confirm or cut:
 
 1. Transcription for recorded visits.
-2. Make `scripts/setup-supabase.sh` deploy all four functions and prompt for the push keys.
-3. Bring the file table in `AGENTS.md` up to date (it is missing about 19 scripts added since it was written).
-4. Decide how the app refers to the cared-for person in its own words (see open questions).
+2. Decide how the app refers to the cared-for person in its own words (see open questions).
 
 ---
 
