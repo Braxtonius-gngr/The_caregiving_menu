@@ -1,40 +1,72 @@
 # The Caregiving Menu
 
-A phone-first kitchen app for one household. It keeps your recipes and pantry in one place, tells you what you can cook right now, nudges you to restock the things you use most, and keeps a food diary with rough nutrition. Diet profiles (for example, Memaw's) flag dishes that need a tweak and suggest swaps to bring to her doctor.
+One shared record for the family caring for someone at home: medicines, drinks and output, readings, visits and papers, and the meals that go with them. Snap a photo or just say what happened, and the app fills it in for you to check.
 
-It is a build-free static PWA: open `index.html` from any static host (GitHub Pages works) and add it to your home screen. Everything works offline on the device. Cloud sync and AI scanning switch on once Supabase is configured.
+It started as a kitchen app (recipes, pantry, a food diary). As of v0.20.0 the kitchen is one part of a bigger job: keeping everyone who helps with care on the same page, day and night.
+
+It is a build-free static PWA: open `index.html` from any static host (GitHub Pages works) and add it to your home screen. The basics work offline on the device. Family sharing, photo and voice reading, and the AI features switch on once Supabase is configured.
 
 The full design lives in [docs/design.md](docs/design.md).
 
-## What works today
+## Scope
 
-| Area | Offline | With cloud |
+**Who it is for.** A family (or a small group of friends and paid helpers) sharing the care of one person at home. One or more owners run the family, caregivers log, and viewers read. The person being cared for can have their own large-text device.
+
+**What it covers.**
+
+- **Today:** what needs attention, which medicines are due now, fluid so far, the latest readings, what is coming up, and meal thoughts.
+- **Medicines:** the current list and schedule, each dose marked given or not given (with a reason), and a side-by-side check of medicine lists from different sources to take to the pharmacist.
+- **Fluids and weight:** drinks, food that counts as fluid, and output, as a running in/out balance over a care day that starts at an hour the family picks.
+- **Readings:** blood pressure, glucose, oxygen, temperature and weight, typed, read from a photo of the device, or (for some cuffs) sent over Bluetooth.
+- **The file:** a summary, care team, labs, visits, therapy exercises, documents, updates, and a "For the doctor" export.
+- **Handoffs:** "Catch me up" shows what changed since you last looked, so the next person on shift starts where the last one stopped.
+- **The kitchen:** recipes, pantry, what you can cook now, restock, diet profiles and the food diary, as before.
+
+**How things get in.** The center + button logs anything. "Snap it" reads a photo of a device screen, pill bottle, lab report or appointment card. "Say it" turns a spoken or typed sentence into entries. "Scribe" turns notes from a visit into a visit form. Every one of these shows a draft, and nothing saves until a person checks it.
+
+**What it is not.**
+
+- Not medical advice and not a medical device. Everything health-related is decision support with a "bring this to the doctor" framing.
+- It does not change medicines on its own. An AI-drafted medicine schedule only takes effect after an owner records that a pharmacist or doctor approved it.
+- It is not a clinical chart for providers. It is the family's own record, which they can export and share.
+- It is not a general care platform for many patients. One family, one shared record (several diet profiles are fine).
+
+## What works today (v0.20.0)
+
+"On the phone alone" means it works offline with no account. "With the cloud" means it needs Supabase, and for the reading and drafting features, Claude through the app's own server function.
+
+| Area | On the phone alone | With the cloud |
 |---|---|---|
-| Recipes: add, edit, search, filter by fit / meal / grocery type | yes | synced |
-| Recipe photos (kept from a scanned card, or added by hand) | kept on the device | uploaded to the private bucket and shared across devices |
-| "Cook tonight", "One trip away", "Use it up" | yes | |
-| "I cooked this" subtracts from the pantry | yes | |
-| Shopping list in your store's aisle order (set in Settings), shareable to texts or notes; checking an item adds it to the pantry | yes | |
-| Restock suggestions from par levels and recent usage | yes | |
-| Diet profiles, rules, starter packs, ✓ ⚠ ✕ badges | yes | |
-| Food diary with daily-value bars: log for whoever is eating (add people on the spot), set when they ate, take or pick a photo | yes | synced |
-| Drinks as their own entries (amount poured, how much was drunk) with a daily fluids total per person; water counts as 0 kcal | yes | other drinks estimated by Claude |
-| "Ate part" notes ("ate all but half the toast, added 2 salt packets") recompute what was eaten, with or without an after photo | note kept on the device | Claude applies it |
-| Calorie estimate from typed ingredients and amounts (when they are all in the pantry with nutrition) | yes | otherwise Claude estimates from ingredients, portion size and photo |
-| Appointment summary for a person over 7, 14 or 30 days, to share or copy | plain summary | Claude drafts a brief with questions to ask |
-| Simple view: a large-text screen for one person, locked on their device | yes | |
-| Share to the app from other Android apps: links, text, or a photo of a recipe, receipt or meal | links prefill; meal photos log to the diary | links and recipe/receipt photos are read by Claude |
-| Diary photos | kept on the device | uploaded to a private bucket, visible on every household device, and cached for offline viewing |
-| Before/after meal photos: add a photo of the leftovers (or tap Finished plate) and the entry is updated to what was actually eaten, with "ate ~X of ~Y kcal served" | photos and status kept on the device | both photos sync; Claude compares them |
-| Paste a recipe as text | basic parser | Claude parses it |
-| Recipe photo, receipt photo, recipe URL | | Claude parses it |
-| Groceries photo (fridge, shelf, bags; live or up to 6 saved) adds items to the pantry after review | | Claude lists the items |
-| Batch import of saved recipe photos: cut-off pages are matched and read together, unsure results are flagged to check | | Claude parses it |
-| Camera barcode scanning, with "Add & scan next" for unpacking groceries | scans offline; looks up new products on Open Food Facts when online | lookup runs through the cloud function |
-| Ingredient nutrition lookup | | USDA FoodData Central |
-| Variations and diet swaps | | Claude |
+| Sign in with Google or an emailed link, family invites with roles (owner, caregiver, viewer), who logged what | | yes |
+| Today screen: needs attention, meds due now, fluid so far, readings, coming up | yes | synced across the family |
+| Daily meds: mark each dose given or not given, plans that change over time | yes | synced |
+| Fluid balance: in, out and difference per care day, fluid in food, weights | yes | synced |
+| Readings by hand | yes | synced |
+| Blood pressure cuff over Bluetooth (Chrome on Android, supported cuffs) | yes | synced |
+| Snap it: one photo reader for device screens, pill bottles, lab reports and appointment cards; asks for a retake instead of guessing | | Claude reads it, you check it |
+| Say it: spoken or typed quick entries, shown as sentences to tick | | Claude turns words into entries |
+| Scribe: visit notes typed or listened to (no audio kept), filled into a visit form | | Claude drafts the form |
+| Record a visit privately and attach it to an Update | kept on the device | synced; transcription is planned |
+| The file: summary, care team, labs, visits, therapy, documents, updates | yes | synced, with documents in a private bucket |
+| "For the doctor" export | yes | |
+| Highlights from long notes: a headline and tagged points, with a double-check list (each person can turn this off) | | Claude drafts it |
+| Ask the file: answers only from what is saved, with numbered sources | | Claude answers; names are not sent |
+| Catch me up: a shift handoff since you last looked | plain list | optional short summary from Claude; names are not sent |
+| Insights: medicine timing review, patterns worth asking about, sourced answers on current guidance | | Claude drafts; schedules need recorded approval |
+| Compare medicine lists from different sources (no AI) | yes | |
+| Phone notifications for things the family chose (per phone, opt in) | | yes |
+| History of each entry with restore, recent changes, 30-day trash | yes | synced |
+| Kitchen: recipes, pantry, Cook tonight, One trip away, restock, shopping list in aisle order | yes | synced |
+| Kitchen intake: recipe photos, receipts, grocery photos, links, batch import | paste and barcode | Claude reads the rest |
+| Diet profiles, rules, starter packs, fit badges | yes | |
+| Food diary with rough nutrition, before and after meal photos, "ate part" notes | yes | Claude estimates what was eaten |
+| Simple view: a large-text, locked screen on the cared-for person's device | yes | |
+| Family AI balance: usage per person (typing by hand never counts) | | yes |
+| "This was wrong?" reports to the app maker | | yes |
+| Your data: export the family file or your own data, leave, delete your account, delete the family (7-day grace) | | yes |
+| Phone backup and restore, sample data, erase this phone | yes | |
 
-Try it without any setup: **Settings → Load sample data**.
+Try it without any setup: **Settings → This phone only → Load sample data**.
 
 ## Turning on the cloud (about 15 minutes)
 
@@ -45,27 +77,33 @@ Try it without any setup: **Settings → Load sample data**.
    scripts/setup-supabase.sh <project-ref>
    ```
 
-   It creates the tables, privacy rules and photo bucket, deploys the two cloud functions, and stores your Anthropic key (and optional free USDA key) as project secrets. Add `--dry-run` to see the steps first.
-3. In the Supabase dashboard, under Authentication > URL Configuration, set the Site URL to where the app lives and add it to the Redirect URLs.
-4. Open the app, go to **Settings > Cloud sync**, paste the project URL and the anon (public) key, then sign in with the emailed link.
-5. Still in Settings, under **Family**, tap **Invite a caregiver** (can log) or **Invite a viewer** (read only) and send the link to that person. Opening it on their phone connects the app; once they sign in they join your family and are asked for their name. Owners can change roles, remove people, add a second owner and cancel old links from the same screen.
+   It creates the tables, privacy rules and photo bucket, deploys the cloud functions, and stores your Anthropic key (and optional free USDA key) as project secrets. Add `--dry-run` to see the steps first.
+3. In the Supabase dashboard, under Authentication > URL Configuration, set the Site URL to where the app lives and add it to the Redirect URLs. To offer Google sign-in, turn on the Google provider there too.
+4. Open the app, go to **Settings > Cloud sync**, paste the project URL and the anon (public) key, then sign in.
+5. Under **Settings > Family**, tap **Invite a caregiver** (can log) or **Invite a viewer** (read only) and send the link. Opening it on their phone connects the app; once they sign in they join your family and are asked for their name. Owners can change roles, remove people, add a second owner and cancel old links from the same screen.
 
-Optional: to check phone numbers (care team, pharmacy) for validity and line type, add `TWILIO_ACCOUNT_SID` and `TWILIO_AUTH_TOKEN` as project secrets; the `lookup` function uses Twilio Lookup v2 (basic validation is free, line type is a fraction of a cent per check). Without them the app only checks the digit count.
+Optional:
 
-The anon key is meant to be public; row-level security keeps each household's data private. The AI function uses Claude Opus 5.5 (`CLAUDE_MODEL` overrides it) with Anthropic's server-side refusal fallback, and only signed-in household members can call it.
+- **Phone notifications:** deploy the `notify` function and set `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_JWK` as project secrets. A scheduled job runs it every 10 minutes. On iPhone, notifications only work once the app is added to the home screen.
+- **Your data screen:** deploy the `account` function for export, leave, and delete.
+- **Phone number checks:** add `TWILIO_ACCOUNT_SID` and `TWILIO_AUTH_TOKEN`; the `lookup` function uses Twilio Lookup v2. Without them the app only checks the digit count.
+
+The anon key is meant to be public; row-level security keeps each family's data private. The AI function uses Claude Opus 5.5 by default (`CLAUDE_MODEL` overrides it) and only signed-in family members can call it. Each call is counted in the family AI balance.
 
 ## Publishing the app (GitHub Pages)
 
 `.github/workflows/pages.yml` publishes the app on every push to `main`. Turn it on once under the repo's **Settings > Pages > Source: GitHub Actions**. The app then lives at `https://<you>.github.io/<repo>/`. Use that address for the Site URL in step 3 above.
 
-## Backups
+## Backups and your data
 
-**Settings > Export JSON** saves everything, photos included, to one file. **Restore from backup** merges a file back in. A backup from another household is restored under fresh ids, so it never collides with that household's data.
+- **Settings > This phone only > Save phone backup** saves everything on this phone, photos included, to one file. **Restore** merges a file back in. A backup from another family is restored under fresh ids, so it never collides.
+- **Settings > Your data** exports the whole family file or only your own entries, and lists each export in a log. Leaving, deleting your account and deleting the family ask you to sign in again first. Deleting the family waits 7 days in case it was a mistake.
+- Entries moved to the trash are erased for good after 30 days.
 
 ## Setting up a device for the person you care for
 
 1. Open the app on their phone or tablet and add it to the home screen.
-2. Sign in with your household (Settings), so it shares your recipes and diary.
+2. Sign in with your family (Settings), so it shares the same record.
 3. In Settings, under their profile, tap **Simple view on this device**.
 
 The device then opens straight to their large-text screen: today's key numbers in plain words, dishes that fit their rules with a one-tap "I ate this" (with Undo), and "I ate something else". **Exit simple view** at the bottom asks for confirmation before showing the full app again.
@@ -76,13 +114,15 @@ No build step and nothing to install for the app. Serve the folder with any stat
 
 ```sh
 python3 -m http.server 8000
-npm test   # syntax, references, inline handlers, and logic unit tests
+npm test   # syntax, references, inline handlers, logic tests, shared-logic sync, web push
 ```
 
 The same `npm test`, plus a type-check of the cloud functions, runs on every pull request (`.github/workflows/test.yml`). Tests against a real Supabase stack live in [tests/](tests/README.md).
 
-See [AGENTS.md](AGENTS.md) for conventions.
+See [AGENTS.md](AGENTS.md) for conventions. Planning notes that hold health details about the person you care for go in `docs/private/`, which is never committed.
 
 ## A note on health features
 
-Diet rules, badges, starter packs and swap suggestions are decision support built on public guidelines (AHA, ADA, NKF) and rough nutrition estimates. They are not medical advice. Each rule records its source so you can tell "starter pack" from "her doctor said".
+Diet rules, badges, medicine timing reviews, patterns and guidance answers are decision support built on public guidelines, the family's own records and rough estimates. They are not medical advice. Each rule and each AI answer records where it came from, so you can tell "starter pack" or "AI draft" from "the doctor said". Anything AI-drafted is marked as a draft until a person checks it, and medicine schedules need a recorded pharmacist or doctor approval before they count.
+
+The privacy policy, consumer health data notice and terms are in [legal/](legal/) and are drafts under legal review.
