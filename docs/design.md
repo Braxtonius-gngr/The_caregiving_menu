@@ -1,393 +1,290 @@
-# Pantry & Plate — design document
+# The Caregiving Menu — design document
 
-A phone-first, build-free PWA for one household. It turns photos, receipts,
-barcodes and links into structured recipes and a live pantry, tells you what
-you can cook right now, nudges restocks, offers variations, flags dishes
-against a configurable diet profile (Memaw's), and keeps a photo food diary
-with rough nutrition.
+A phone-first, build-free PWA for a family caring for someone at home. It keeps one shared record of medicines, drinks and output, readings, visits, papers and meals. Photos, voice and typed notes become drafts that a person checks before anything saves. The kitchen (recipes, pantry, diet profiles, food diary) that the app started as is still here, as one part of the day.
 
-Working name only. Rename at will.
+This document describes v0.20.0 as it is in the code. Lines marked *(inferred)* are my reading of where the project is heading, not something the code or the app states. Earlier versions of this document were titled "Pantry & Plate" and described the kitchen only.
+
+Health details about the person being cared for never go in this file. They live in `docs/private/`, which is not committed.
 
 ---
 
-## 1. The one-sentence model
+## 1. The model
 
-Everything in the app is one of five nouns:
+Everything in the app is one of a few nouns, grouped in three parts.
+
+**The family**
+
+| Noun | What it is |
+|---|---|
+| **Family** (`households`) | The group sharing care. Has a care-day start hour (default 6 am). |
+| **Member** | A login in the family, with a role: owner, caregiver (can log) or viewer (read only), and a display name. |
+| **Person** (`diet_profiles`) | Someone the family cares for or cooks for. Can exist without ever logging in. Carries diet rules and daily targets. |
+
+**The care record**
 
 | Noun | What it is | Where it comes from |
 |---|---|---|
-| **Ingredient** | A canonical thing ("yellow onion", "low-sodium soy sauce") with nutrition per 100 g and tags | Auto-created by intake, merged by you |
-| **Recipe** | Title, steps, notes, photo, and a list of (ingredient, quantity, unit, optional) | Scanned card, URL, paste, or typed |
-| **Pantry item** | An ingredient you currently have, with quantity, unit, location, expiry | Receipt scan, barcode, manual, or auto-decrement when you log a cooked dish |
-| **Diet profile** | A named person + rules ("sodium ≤ 1500 mg/day", "avoid grapefruit", "soft textures") | You define; app suggests starter rule packs |
-| **Diary entry** | A timestamp, what was eaten, optional photo, portion, estimated nutrition | Tap "I ate this" on a recipe, or snap a plate |
+| **Record** | One item in a person's file, by kind: condition, allergy, medication, directive, contact, lab, visit, document, update, event, dose, plan, exercise, exercise log | Typed, Snap it, Say it, Scribe, or a suggestion from a highlight |
+| **Measurement** | A reading: weight, blood pressure (with pulse and rhythm), glucose, oxygen, temperature | Typed, read from a photo, or sent by a Bluetooth cuff |
+| **Diary entry** | A meal, a drink or an output, with amounts, who logged it and when | Typed, a meal photo, "I ate this" on a recipe, Say it |
 
-Every feature is a join between two of those. "What can I cook" is Recipe × Pantry.
-"Restock" is Pantry × Diary history. "Memaw-safe" is Recipe × Diet profile.
-"Daily values" is Diary × Diet profile. Keeping it to five nouns is what keeps
-the search and the UI from sprawling.
+**The kitchen**
+
+| Noun | What it is |
+|---|---|
+| **Ingredient** | A canonical thing with nutrition per 100 g and tags |
+| **Recipe** | Title, steps, photo, and a list of ingredients with amounts |
+| **Pantry item** | An ingredient you have now, with amount, location and expiry |
+
+Most features are a join of two of these:
+
+- **Due now** is medication records × dose records × the clock.
+- **Fluid balance** is drinks + fluid in food − output, over one care day.
+- **Catch me up** is everything changed since this member last looked.
+- **Ask the file** is records + measurements + doses, as numbered sources.
+- **For the doctor** is a person's file over a date range, ready to share.
+- **What can I cook** is Recipe × Pantry. **Fits** is Recipe × Person's rules.
 
 ---
 
-## 2. Architecture
+## 2. Principles
+
+1. **Draft, then check.** Anything read from a photo, a voice note or a long note is a draft. Nothing saves until a person ticks it. A photo that can't be read well asks for a retake instead of guessing.
+2. **One shared record.** Every entry shows who logged it. Every change keeps a history that can be restored. Deleted items wait 30 days in the trash.
+3. **Decision support, not advice.** The app flags, compares and drafts questions to bring to the care team. It never changes a medicine on its own (see D-021 in section 13).
+4. **The app only repeats what the family or care team set.** Flags on Today come from rules and plans that people entered, not from the app's own judgment.
+5. **Private by default.** Row-level security on the family, a private photo bucket, and names left out of what is sent to the AI for handoffs and file questions.
+6. **Works on the phone first.** Logging, the Today screen, meds, fluids and the kitchen work offline. The cloud adds sharing and the AI features.
+7. **Plain words, big targets.** Written for a tired person at 3 am on a phone, and for the cared-for person on a large-text screen.
+
+---
+
+## 3. Architecture
 
 ```
  phone / tablet / desktop browser
- ┌─────────────────────────────────────────────┐
- │  static PWA (vanilla JS, no build step)      │
- │  • IndexedDB cache = works offline           │
- │  • service worker = installable, cached UI   │
- │  • camera + file picker for scans            │
- │  • ZXing (CDN) for barcode decode on-device  │
- └───────────────┬─────────────────────────────┘
+ ┌──────────────────────────────────────────────┐
+ │  static PWA (vanilla JS, no build step)       │
+ │  • IndexedDB = works offline, sync outbox     │
+ │  • service worker = installable, push         │
+ │  • camera, microphone, Web Bluetooth (cuff)   │
+ │  • ZXing (CDN) for barcodes on the device     │
+ └───────────────┬──────────────────────────────┘
                  │ supabase-js (CDN)
- ┌───────────────▼─────────────────────────────┐
- │  Supabase project                           │
- │  • Auth (magic link, one household)         │
- │  • Postgres: the five nouns + join tables   │
- │  • Storage: recipe photos, receipt photos,  │
- │    diary photos (private bucket)            │
- │  • Edge Function  /brain  ──► Claude API    │
- │      modes: parse_recipe, parse_receipt,    │
- │             estimate_plate, variations,     │
- │             diet_swaps, canonicalize        │
- │  • Edge Function  /lookup ──► Open Food     │
- │      Facts (barcode) + USDA FoodData        │
- │      Central (generic nutrition)            │
- └─────────────────────────────────────────────┘
+ ┌───────────────▼──────────────────────────────┐
+ │  Supabase project                             │
+ │  • Auth: Google, or an emailed link or code   │
+ │  • Postgres, row-level security per family    │
+ │  • Storage: photos, documents (private)       │
+ │  • /brain  ──► Claude (all AI calls)          │
+ │  • /lookup ──► Open Food Facts, USDA,         │
+ │               openFDA labels, Twilio Lookup   │
+ │  • /notify ──► Web Push, every 10 min         │
+ │  • /account ─► export, leave, delete, erase   │
+ └──────────────────────────────────────────────┘
 ```
 
 Why this split:
 
-- **Static PWA**: same deploy story you already have (GitHub Pages, relative
-  URLs). Nothing to install. Add to home screen on every device you carry.
-- **Supabase**: you already use it. Auth, database, file storage, and a place
-  to run server code, all in one free tier for a household.
-- **Edge Function for Claude**: the API key never leaves the server. The
-  function also enforces structured JSON output, so the client never has to
-  parse prose.
-- **Open Food Facts + USDA** as the nutrition floor: free, no key needed for
-  OFF, a free key for USDA. Claude only estimates when those come up empty
-  (homemade dishes, plate photos).
+- **Static PWA:** one deploy (GitHub Pages), nothing to install, add to home screen on every device.
+- **Supabase:** auth, database, storage and server code in one place, inside a free tier for one family.
+- **One function for Claude:** the API key never leaves the server, every call returns structured JSON for its mode, and every call is counted in `ai_usage` for the family AI balance.
+- **Shared care logic:** `units.js` and `logic.js` are copied into `supabase/functions/_shared/carelogic.ts` (checked by `npm test`), so the server's notifications and the phone agree on what is due.
 
-Runtime dependencies, all CDN `<script>` tags: supabase-js, ZXing-js (barcode).
-Nothing else. Same conventions as Social-casino-bliss: classic scripts, two-space
-indent, `npm run check` style syntax/reference checks.
+`/brain` modes: appointment_summary, ask_file, canonicalize, diet_swaps, estimate_plate, fill_form, guidance, handoff, highlights, label_plain, meal_ideas, pantry_photo, parse_receipt, parse_recipe, quick_log, read_photo, read_vitals, scribe, timing_questions, variations.
+
+Runtime dependencies are CDN `<script>` tags only: supabase-js and ZXing-js.
 
 ---
 
-## 3. Data model (Postgres, Row Level Security on `household_id`)
+## 4. Data model (Postgres, row-level security on `household_id`)
+
+Migrations `0001` to `0026` in `supabase/migrations/`. Grouped:
 
 ```
-households        id, name
-members           id, household_id, user_id, display_name
+family        households (day start hour), members (role, display name),
+              household_invites (role per link), former_members, app_admins
 
-ingredients       id, household_id, name, aliases text[], category
-                  (produce|dairy|meat|pantry|spice|frozen|bakery|drink|other),
-                  default_unit, kcal_100g, protein_g, carbs_g, fat_g,
-                  fiber_g, sodium_mg, sugar_g, potassium_mg,
-                  nutrition_source (off|usda|claude|manual), upc
+people        diet_profiles, profile_rules (kind, severity, reason, source)
 
-pantry_items      id, household_id, ingredient_id, qty, unit, location
-                  (fridge|freezer|pantry|counter), opened_on, expires_on,
-                  par_qty (restock threshold, nullable), updated_at
+care record   records       id, for_profile_id, kind, title, occurred_at,
+                            fields jsonb, user_id, edited_by, deleted
+              measurements  id, for_profile_id, kind, value, value2, unit,
+                            taken_at, standard, note, user_id, edited_by
+              diary_entries meals, drinks and output, served and eaten
+                            amounts, fluid, before/after photos, notes
+              entry_photos  extra photos on any entry
 
-recipes           id, household_id, title, source_type
-                  (photo|url|paste|manual), source_ref, servings,
-                  prep_min, cook_min, cuisine, meal_type text[],
-                  steps jsonb, notes, photo_path, rating, times_cooked,
-                  last_cooked_on, kcal_per_serving (cached), fts tsvector
+kitchen       ingredients, pantry_items, recipes, recipe_ingredients,
+              recipe_variations, shopping_list, usage_log
 
-recipe_ingredients id, recipe_id, ingredient_id, qty, unit, prep_note,
-                  optional bool, group_label ("sauce", "topping")
+history       audit_log (every change, for history and restore)
 
-recipe_variations id, recipe_id, title, kind
-                  (switch_up|diet_swap|leftover|seasonal), body jsonb
-                  (diff against parent: swapped ingredients, changed steps),
-                  for_profile_id (nullable), created_by (claude|member)
-
-diet_profiles     id, household_id, person_name, notes,
-                  daily_targets jsonb ({sodium_mg:1500, kcal:1800, ...})
-profile_rules     id, profile_id, kind
-                  (avoid_ingredient|limit_nutrient|texture|timing|interaction),
-                  ingredient_id (nullable), nutrient, max_per_serving,
-                  severity (hard|soft), reason, source
-                  ("Dr. Patel 2026-10", "starter pack: low sodium")
-
-diary_entries     id, household_id, member_id, for_profile_id (nullable),
-                  eaten_at, recipe_id (nullable), free_text, portion_mult,
-                  photo_path, kcal, protein_g, carbs_g, fat_g, sodium_mg,
-                  fiber_g, sugar_g, estimate_source, confidence (0-1)
-
-shopping_list     id, household_id, ingredient_id, qty, unit, reason
-                  (missing_for_recipe|low_stock|manual), recipe_id, done
-
-usage_log         id, household_id, ingredient_id, qty, unit, event
-                  (cooked|logged|discarded|bought), at
-intake_jobs       id, household_id, kind (photo|receipt|url|paste|barcode),
-                  input_path_or_text, status, result jsonb, created_at
+trust         consents (what each person agreed to, and when),
+              ai_usage (per call, per person), reports ("this was wrong"),
+              data_requests (export log), erasures,
+              push_subscriptions, notifications_sent
 ```
 
-The `usage_log` is the quiet workhorse. Every cook, log, purchase and toss
-writes a row. Restock suggestions and "most used" are just queries over it.
+Every synced table carries `user_id` (who logged it), `edited_by`, `updated_at` and a `deleted` flag. The phone keeps a full copy in IndexedDB and an outbox of changes to send. A daily job erases items that have been deleted for more than 30 days.
 
 ---
 
-## 4. Intake: four inputs, one pipeline
+## 5. Getting things in
 
-All four scan types funnel into the same shape so the review screen is the
-same screen every time.
+One center **+** button logs anything. Under it are four ways in, all ending at a draft for a person to check:
 
-```
- input ──► intake_job ──► /brain or /lookup ──► draft JSON ──► Review screen ──► commit
-```
+| Way in | What it does |
+|---|---|
+| **Type it** | The plain forms, always available, never counted against the AI balance |
+| **Snap it** | One photo reader for a cuff, meter, oximeter, thermometer or scale screen, a pill bottle, a lab report or an appointment card. Multi-page papers ask for the next page first. Each filled box remembers what the photo said. |
+| **Say it** | Spoken or typed sentences ("gave the morning pills, she drank a cup of tea") become one readable sentence per entry, each with a tick to confirm |
+| **Scribe** | Notes from a visit, typed or listened to (no audio kept), fill a visit form |
+| **Record** | A private audio recording of a visit, attached to an Update in the file. Transcription is planned. |
 
-| Input | On-device step | Server step | Output |
-|---|---|---|---|
-| Recipe photo (card, cookbook page, handwritten) | Resize to ~1600 px, upload to Storage | Claude vision, mode `parse_recipe` | Draft Recipe + ingredient lines |
-| Recipe URL | Fetch via Edge Function (CORS) | Try JSON-LD `Recipe` schema first (most sites have it, no AI needed). Fall back to Claude on the readable text | Draft Recipe |
-| Pasted text / voice dictation | none | Claude `parse_recipe` | Draft Recipe |
-| Receipt photo | Resize, upload | Claude vision, mode `parse_receipt`: returns line items with guessed ingredient, qty, unit, price | Draft Pantry additions |
-| Barcode | ZXing decodes UPC in the browser | `/lookup` hits Open Food Facts for name + nutrition | Draft Pantry item (qty prompt) |
+Kitchen intake (recipe photos, receipts, grocery photos, links, barcodes, batch import of saved photos) works the same way and lands in the Kitchen's **+ Add** tab.
 
-**Canonicalization** is the step that makes everything else work. Receipt says
-"GV YEL ONION 3LB", recipe says "2 medium onions, diced". Both must resolve to
-ingredient `yellow onion`. Approach:
-
-1. Exact or alias match against your `ingredients` table (fast, local).
-2. Else trigram similarity in Postgres (`pg_trgm`) above a threshold.
-3. Else Claude `canonicalize` mode, given your existing ingredient list as
-   context, returns either an existing id or a proposed new ingredient with
-   category and a USDA search term.
-4. Review screen shows the match with a one-tap "wrong, pick another".
-   Corrections become aliases, so the same mistake never repeats.
-
-**Review screen** (identical for all intake types): editable table of lines,
-each with a confidence dot (green/amber/red from the model). Red lines are
-pre-expanded. One "Save all" button. This is where the human stays in the
-loop without it feeling like data entry.
+A **Photo reader test** in Settings lets a family try the reader on their own photos, which stay on the device.
 
 ---
 
-## 5. Recipe × Pantry: "what can I cook right now"
+## 6. Today and the daily round
 
-For each recipe, compute on the client from the cached pantry:
+**Today** answers "what do I need to do right now?":
 
-```
-coverage = (required ingredients in pantry with qty >= needed) / required
-missing  = required ingredients not covered
-nearly   = coverage >= 0.8
-```
+- **Needs attention:** flags from the rules and plans the family or care team set.
+- **Meds now:** doses due in this slot, each marked given or not given (with a reason).
+- **Fluid so far** against the day's plan, and the **latest readings**.
+- **Coming up:** visits and events. **Meal thoughts:** ideas that fit the person's rules.
+- The daily therapy checklist, a recording in progress, and a Getting started card for new families.
 
-Unit conversion table lives client-side (cups↔ml, lb↔g, "1 medium onion" ≈
-110 g, etc). Where qty is unknown ("some"), count as present if any exists.
+**The care day** runs from the family's start hour (default 6 am) to the same hour the next day, so a late-night drink counts toward the right day.
 
-Home screen sections, in order:
+**Daily meds** shows the full schedule. Medicine plans can change over time (a dose that steps down, a course that ends), and the schedule follows the plan for each day.
 
-1. **Cook tonight**: coverage 100 %, sorted by least-recently-cooked.
-2. **One trip away**: coverage ≥ 80 %, shows the 1–2 missing items with an
-   "add to list" chip.
-3. **Use it up**: recipes that consume pantry items expiring within 4 days.
-
-Tapping "I cooked this" does three things: decrements pantry by recipe qty ×
-servings-made, writes `usage_log` rows, and offers to create a diary entry.
+**Readings** can be typed, read from a photo, or sent from a supported blood pressure cuff over Bluetooth (Chrome on Android).
 
 ---
 
-## 6. Restock suggestions
+## 7. The file
 
-Two signals, combined:
+Each person's file has eight sections: **Summary, Care team, Labs, Visits, Therapy, Documents, Updates** and **For the doctor**.
 
-- **Par level**: if you set `par_qty` on a pantry item, suggest when below it.
-  Good for staples you already know (eggs, coffee, Memaw's oatmeal).
-- **Learned usage**: for every ingredient, compute uses-per-week over the last
-  8 weeks with exponential decay (recent weeks weigh more). Projected days
-  until out = current qty ÷ daily burn. Suggest when ≤ 5 days, or when qty is
-  zero and the ingredient was used ≥ 3 times in the window.
-
-Suggestions land in the shopping list with reason `low_stock` and a small
-"why" line ("used 6× in 4 weeks, ~2 days left"). Dismissing a suggestion
-snoozes it for 7 days. Accepting it, then scanning the receipt, closes the
-loop automatically.
-
-Shopping list is grouped by store aisle (the ingredient `category`) and can be
-checked off offline in the store.
+- **Highlights:** a long Update or Visit note gets a headline and three to seven tagged points (medicine, still open, plan, numbers, next), plus a double-check list. Suggestions open a filled form; nothing saves on its own. Each member can turn highlights off.
+- **Ask the file:** questions answered only from what is saved, with numbered sources. Names are not sent.
+- **Notes for next appointment** and the **appointment summary** collect questions to bring.
+- **For the doctor:** the file over a date range, ready to share or print.
+- **Compare sources of medicines:** lines up medicine lists from different places (a discharge sheet, a bottle, the family's list) and prints questions for the pharmacist. No AI.
+- **Insights:** a medicine timing review, patterns in the person's own data ("a reason to ask, not proof"), and sourced answers on current guidance from a fixed list of trusted sites.
 
 ---
 
-## 7. Variations and "switch it up"
+## 8. The family and handoffs
 
-On any recipe, a **Variations** tab with:
-
-- **Saved variations** (yours or ones Claude made that you kept).
-- **"Give me a take"** button with chips: *lighter*, *faster*, *use what I
-  have*, *different cuisine*, *leftover remix*, *for Memaw*. Calls `/brain`
-  mode `variations` with the recipe, current pantry summary, and the chosen
-  angle. Returns 2–3 options, each as a diff (swap X for Y, change step 3,
-  add Z), not a whole new recipe. Diffs are easier to read and cheaper to
-  store.
-- Keep / discard per option. Kept ones become `recipe_variations` rows and
-  show up in search like recipes.
+- **Roles:** owner, caregiver, viewer. Invite links carry a role. Owners can change roles, remove people, add a second owner and cancel links.
+- **Who did what:** every entry says who logged it. **Recent changes** and each entry's **history** show edits and allow a restore.
+- **Catch me up:** everything since you last caught up, as a plain list, with an optional short summary from Claude. Names are left out of what is sent.
+- **Notifications:** opt-in per phone, for the things that person chose. The server checks every 10 minutes and sends each alert once.
+- **Simple view:** a large-text screen locked to one person on their own device, with a one-tap "I ate this" and Undo.
 
 ---
 
-## 8. Diet profiles and Memaw mode
+## 9. The AI, and how it is kept in check
 
-Memaw isn't on restrictions yet, so this is built as a **profile with rules
-that start empty and a guidance layer**, not hardcoded medical logic.
-
-**Profile setup**
-
-- Name, optional notes ("sees cardiologist quarterly").
-- Daily targets: leave blank or pick a starter pack. Starter packs are just
-  pre-filled rule sets you can edit: *general heart-healthy* (sodium ≤ 2300 mg,
-  saturated fat cap), *low sodium* (≤ 1500 mg), *prediabetes* (added sugar cap,
-  carbs per meal), *soft / easy-chew*, *kidney-aware* (potassium, phosphorus).
-  Each pack cites a public source (AHA, ADA, NKF) so you can read why.
-- Rules can be `hard` (red banner, "avoid") or `soft` (amber, "watch").
-
-**How it shows up everywhere**
-
-- Recipe cards get a small profile badge: ✓ fine, ⚠ needs a swap, ✕ avoid.
-  Computed client-side from `recipe_ingredients` × `profile_rules` × per-serving
-  nutrition. No AI call needed for the badge.
-- Tapping ⚠ opens the **Memaw swap sheet**: Claude mode `diet_swaps`, given
-  the recipe and the active rules, proposes concrete changes ("replace soy
-  sauce with low-sodium tamari and halve it; saves ~600 mg") with an estimated
-  new nutrition line. Keep one and it's saved as a `diet_swap` variation tied
-  to her profile, so next time the badge shows ✓ with a "(her version)" tag.
-- Diary entries can be tagged `for_profile_id`, so her daily sodium / sugar /
-  kcal rolls up separately from yours.
-
-**Guidance layer** (the "moving towards it" part)
-
-- A **Notes & questions** page on the profile: a running list the app helps
-  you build before appointments ("Her sodium averaged 2800 mg/day this month;
-  ask about a target"). Claude can draft the summary from the diary data.
-- Weekly digest card: what she ate most, which rules were hit, three dishes
-  that already comply and she liked.
-- Always framed as "bring this to her doctor", never as diagnosis. Rules have
-  a `source` field precisely so you can record "Dr. X said" vs "starter pack".
+- Every AI call goes through `/brain`, uses Claude Opus 5.5 by default (`CLAUDE_MODEL` overrides it), and returns structured JSON for its mode.
+- A one-time AI notice is shown before a person's first AI use. Consents are stored with the date.
+- **Family AI balance** shows usage per person. Typing things in by hand never counts.
+- Every AI result is marked as a draft ("Drafted by AI from a note"), shows what it was based on, and waits for a person.
+- **AI-drafted medicine schedules** only take effect after an owner records that a pharmacist or doctor approved them (D-021).
+- **"This was wrong?"** on any AI result, and **"Something's wrong?"** anywhere, send a report the app maker can see.
 
 ---
 
-## 9. Food diary and nutrition estimates
+## 10. The kitchen
 
-**Logging paths, fastest first**
+The kitchen works as it did before v0.20.0, now under one tab with four parts: **Ideas, Recipes, Pantry** and **+ Add**.
 
-1. "I ate this" on a recipe → portion slider (½, 1, 1½, 2) → done. Nutrition
-   comes from the recipe's cached per-serving numbers.
-2. Snap a plate → Claude mode `estimate_plate` returns a list of guessed foods
-   with portion and nutrition, plus a confidence. You can correct one line and
-   the rest recompute.
-3. Type it ("two eggs and toast") → same mode, text only.
-4. Barcode on a packaged snack → OFF nutrition × servings.
-
-**Nutrition sourcing order**: manual override → Open Food Facts (packaged) →
-USDA FoodData Central (generic ingredients) → Claude estimate (flagged with a
-confidence dot). Recipe per-serving numbers are summed from ingredients, so
-scanning a recipe card gives you a kcal estimate immediately, with a badge
-showing how many ingredient lines are estimated vs looked-up.
-
-**Daily view**: per person, a stacked bar of kcal and a row of % Daily Value
-chips (sodium, fiber, protein, added sugar, potassium, sat fat). Targets come
-from the person's profile, or FDA defaults if none. The chips are the
-"decision-making assist": at 4 pm you can see "sodium 70 % used, fiber 30 %"
-and pick dinner accordingly. The home screen's *Cook tonight* list can sort by
-"best fit for the rest of today".
-
-Photos go to a private Storage bucket; the diary grid shows thumbnails, tap to
-see the entry.
+- **Ideas:** Cook tonight, One trip away, and Restock with "+ list".
+- **Recipes:** search, filter by person, by "can cook now", "one trip away", "expiring" and "fits profile", by meal and aisle. A coverage ring shows how much of a recipe is in the pantry. Imported recipes that need a look are flagged.
+- **Pantry:** by location, ± amounts, add from a photo of groceries or a receipt.
+- **Restock** comes from par levels and the `usage_log`. Every cook, log, purchase and toss writes a row there.
+- **Variations** are stored as diffs against the parent recipe, not full copies.
+- **Diet profiles** hold rules (avoid, limit a nutrient, texture, timing, interaction) with a severity, a reason and a source. Starter packs cite public guidelines. Recipes get a fit badge per person.
+- **Food diary:** who ate what and when, before and after photos, "ate part" notes, fluid in food, and rough nutrition per day.
 
 ---
 
-## 10. Search and browse
+## 11. Privacy, consent and your data
 
-One search box, one index, three facet rails.
-
-- **Index**: Postgres full-text (`fts` column) over recipe title, ingredient
-  names, aliases, cuisine, notes, variation titles. Mirrored into IndexedDB
-  with a simple token index so search works offline.
-- **Facets** (chips under the box, multi-select):
-  - *By grocery*: ingredient category, or a specific ingredient ("everything
-    with chickpeas").
-  - *By food*: cuisine, meal type, time (< 30 min), rating, "cooked recently".
-  - *By fit*: can cook now, one trip away, ✓ for Memaw, uses expiring items.
-- **Pantry view** has the same box, searching pantry items by name, location,
-  expiring soon, low stock.
-- Typing an ingredient you don't have shows "0 recipes you can make, 7 if you
-  buy it", with an add-to-list chip. That's the "correspond dish ingredients
-  versus current grocery" view inverted, and it's the most useful one.
+- Row-level security on every table by family. Photos and documents in a private bucket.
+- Sign-in with Google or an emailed link or code. Adults only (18+).
+- **Your data** (Settings): export the whole family file or only your own entries (each export is logged), leave the family, delete your account, or delete the family with a 7-day grace period. These steps ask you to have signed in within the last 10 minutes.
+- Deleted entries are erased for good after 30 days.
+- The privacy policy, consumer health data notice and terms are in `legal/`, as drafts under legal review.
+- Planning notes with health details live in `docs/private/` and are never committed.
 
 ---
 
-## 11. Screens (bottom tab bar, five tabs)
+## 12. Screens
+
+Bottom tab bar, five places:
 
 | Tab | Content |
 |---|---|
-| **Home** | Cook tonight / One trip away / Use it up, plus today's DV chips per person |
-| **Recipes** | Search + facets, grid of cards with coverage ring and profile badge; detail has Ingredients (with have/need marks), Steps, Variations, Nutrition, Notes |
-| **Pantry** | By location, expiring soon rail, low stock rail, search; tap item to adjust qty with ± buttons |
-| **Scan** (center, big) | Four buttons: Recipe photo, Receipt, Barcode, Link/Paste → Review screen |
-| **Diary** | Day strip, entries with thumbnails, per-person toggle, weekly digest, profile notes |
+| **Today** | Needs attention, meds now, fluid so far, readings, coming up, meal thoughts |
+| **Diary** | Per-person day view: fluid balance, In & Out, meals, drinks, output, weight, nutrition, deleted items, notes for next appointment, weekly digest |
+| **+ Log** (center) | Log anything: type it, Snap it, Say it, Scribe, Record |
+| **File** | The person's file, in eight sections |
+| **Kitchen** | Ideas, Recipes, Pantry, + Add |
 
-Settings (gear): household members, diet profiles & rules, units (US/metric),
-stores/aisles, export (CSV/JSON of everything, because it's your data).
+**Settings:** cloud sync, family and roles, notifications, highlights, diet profiles and Simple view, ingredients, store aisle order, family AI balance, photo reader test, reports, your data, and "This phone only" (backup, restore, sample data, erase).
 
-Design language: large tap targets, one accent color per person (so Memaw's
-badge and diary rows are always the same color), dark mode by default on
-phones, light on tablet in the kitchen. Everything editable inline. No modal
-pile-ups.
+Design language: large tap targets, plain words, a back button that behaves like an app and never loses what you typed, and a short celebration when something is finished (it respects "reduce motion").
 
 ---
 
-## 12. Build order
+## 13. Decisions that you can overrule
 
-Each phase is usable on its own.
-
-| Phase | Scope | Rough effort |
-|---|---|---|
-| **0. Skeleton** | Repo, PWA shell, Supabase schema + RLS, auth, IndexedDB sync, five tabs with real data, manual recipe/pantry entry, search | 1 week |
-| **1. Intake** | `/brain` function with `parse_recipe` + `parse_receipt` + `canonicalize`, Review screen, URL import (JSON-LD first), barcode via ZXing + `/lookup` | 1 week |
-| **2. Kitchen logic** | Coverage, Cook tonight / One trip / Use it up, "I cooked this" decrement, shopping list, restock suggestions | 3–4 days |
-| **3. Diary + nutrition** | USDA lookup, recipe per-serving nutrition, diary entry paths incl. plate photo, DV chips | 4–5 days |
-| **4. Profiles + variations** | Diet profiles, rules, starter packs, badges, `diet_swaps`, `variations` tab, weekly digest and appointment notes | 4–5 days |
-| **5. Polish** | Offline hardening, photo compression, export, aisle ordering, share-to-app (Android share target for URLs) | ongoing |
-
-Phases 0–2 alone already answer "what can I make and what do I need to buy",
-which is the daily-use core.
+- **Vanilla JS, no framework, no build step.** Classic scripts, global functions, two-space indent.
+- **Nothing from the AI saves without a person checking it.**
+- **D-021: AI-drafted medicine schedules need a recorded pharmacist or doctor approval** before they count.
+- **Names stay out of the AI** for handoffs and file questions.
+- **The care day starts at a family-chosen hour**, not midnight.
+- **One family, one shared record.** A member is a login; a person can be cared for without ever logging in.
+- **Diffs for recipe variations**, not full copies.
+- **Client-side logic** for coverage, badges, due doses and fluid totals, shared with the server for notifications. Server-side only for AI, lookups, push and account actions.
+- **No medical claims anywhere.** Rules and AI answers carry a source; summaries say "bring this to the doctor".
 
 ---
 
-## 13. Costs, for one household
+## 14. Where it is heading *(inferred)*
 
-- Supabase free tier: fine for years of this (500 MB DB, 1 GB storage; compress
-  photos to ~200 KB).
-- Open Food Facts: free. USDA FoodData Central: free API key.
-- Claude via Edge Function: a recipe card scan with vision is roughly a few
-  cents; receipts similar; text-only calls are fractions of a cent. A busy
-  month of scanning and variations should land in low single-digit dollars.
-  The function should cache by image hash so a re-scan is free.
+Inferred from the welcome screen, the tab order and the last several migrations, not stated anywhere in the repo:
+
+- The center of the app has moved from "what can I cook" to "what does the person we care for need right now, and does everyone know". The kitchen stays, but as support for the care plan (meals that fit the rules, fluid in food) rather than the reason the app exists.
+- The family is the user, not one cook. Roles, handoffs, notifications and history are what make it work across shifts.
+- Trust features (consents, data export and delete, reports, legal drafts) suggest the app is being readied for families beyond the first one.
+
+Proposed next steps, for you to confirm or cut:
+
+1. Transcription for recorded visits.
+2. Make `scripts/setup-supabase.sh` deploy all four functions and prompt for the push keys.
+3. Bring the file table in `AGENTS.md` up to date (it is missing about 19 scripts added since it was written).
+4. Decide how the app refers to the cared-for person in its own words (see open questions).
 
 ---
 
-## 14. Decisions I made that you can overrule
+## 15. Costs, for one family
 
-- **Vanilla JS, no framework**, matching your existing repo so the two
-  projects feel the same to maintain. If you'd rather, the same design maps
-  cleanly onto a tiny framework later; the data model doesn't change.
-- **Diffs for variations**, not full recipe copies. Cheaper and clearer, but
-  means the UI has to render "parent + diff".
-- **Client-side coverage and badges**, server-side only for AI and lookups.
-  Keeps the app snappy and offline-capable.
-- **One household, multiple members, multiple profiles.** A member is a login;
-  a profile is a person's diet. Memaw can be a profile without ever logging in.
-- **No medical claims anywhere.** Rules carry a `source`; starter packs cite
-  public guidelines; digests say "bring to her doctor".
+- Supabase free tier is enough for one family; photos are compressed on the phone.
+- Open Food Facts and openFDA are free; USDA needs a free key; Twilio Lookup is optional and charged per check.
+- Claude: each call is metered in `ai_usage` and shown as the family AI balance. Typed entries cost nothing.
 
-## 15. Open questions, none blocking
+---
 
-1. Does Memaw cook from this too (bigger text, simpler Home tab as a mode)?
-2. Which stores, so aisle ordering can be preset?
-3. Should receipts also track price, for a "cost per serving" number later?
-   The schema has a slot for it; the UI doesn't yet.
+## 16. Open questions, none blocking
+
+1. Many screens say "her" ("Ask her file", "Her medicines"). Keep that, use the person's name, or use neutral words for other families?
+2. Code comments point to design notes in `product/design/` (for example P-020, P-027), which are not in this repo. Should a public summary of those decisions live here?
+3. Is the name "The Caregiving Menu" staying now that the menu is one part of the app?
+4. Should "Turning on the cloud" in the README cover Google sign-in setup step by step?
