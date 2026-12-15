@@ -114,7 +114,7 @@ function closeSheet() {
 }
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !document.getElementById('sheet').classList.contains('hidden') && !(typeof navZoomOpen === 'function' && navZoomOpen())) dismissSheet(); });
 
-var TITLES = { simple: '', home: 'Today', meds: 'Daily meds', help: 'How to', timing: 'Timing review', patterns: 'Patterns', visit: 'Visit summary', plans: 'Pharmacist questions', phototest: 'Photo reader test', medcheck: 'Compare medicines', handoff: 'Catch me up', ask: 'Ask the file', reports: 'Reports', plan: 'Question sheet',  recipes: 'Recipes', scan: 'Kitchen', pantry: 'Pantry', diary: 'Diary', settings: 'Settings', recipe: 'Recipe', fluids: 'In & Out', trash: 'Deleted', file: 'Patient file', kitchen: 'Kitchen' };
+var TITLES = { simple: '', home: 'Today', meds: 'Daily meds', help: 'How to', timing: 'Timing review', patterns: 'Patterns', visit: 'Visit summary', plans: 'Pharmacist questions', phototest: 'Photo reader test', medcheck: 'Compare medicines', handoff: 'Catch me up', ask: 'Ask the file', reports: 'Reports', plan: 'Question sheet', mealplan: 'Meal plan',  recipes: 'Recipes', scan: 'Kitchen', pantry: 'Pantry', diary: 'Diary', settings: 'Settings', recipe: 'Recipe', fluids: 'In & Out', trash: 'Deleted', file: 'Patient file', kitchen: 'Kitchen' };
 var currentScreen = 'home';
 function showScreen(name, arg) {
   if (name !== 'help') S.lastScreen = name;
@@ -122,10 +122,10 @@ function showScreen(name, arg) {
   currentScreen = name;
   document.body.dataset.screen = name; // wide layouts size some screens differently
   document.getElementById('screenTitle').textContent = TITLES[name] || name;
-  var tab = { scan: 'kitchen', ask: 'home', handoff: 'home', medcheck: 'file', phototest: 'settings', recipes: 'kitchen', pantry: 'kitchen', recipe: 'kitchen', fluids: 'diary', trash: 'diary', meds: 'home', help: 'home', timing: 'home', patterns: 'home', visit: 'home', plans: 'home', plan: 'home', reports: 'settings' }[name] || name;
+  var tab = { scan: 'kitchen', ask: 'home', handoff: 'home', medcheck: 'file', phototest: 'settings', recipes: 'kitchen', pantry: 'kitchen', recipe: 'kitchen', mealplan: 'kitchen', fluids: 'diary', trash: 'diary', meds: 'home', help: 'home', timing: 'home', patterns: 'home', visit: 'home', plans: 'home', plan: 'home', reports: 'settings' }[name] || name;
   document.querySelectorAll('.tab').forEach(function (t) { t.classList.toggle('active', t.dataset.tab === tab); });
   placeGlow();
-  var fn = { simple: renderSimple, home: renderHome, recipes: renderRecipes, scan: renderScan, pantry: renderPantry, diary: renderDiary, settings: renderSettings, recipe: renderRecipe, fluids: renderFluids, trash: renderTrash, file: renderFile, kitchen: renderKitchen, meds: renderMeds, help: renderHelp, timing: renderTiming, patterns: renderPatterns, visit: renderVisit, plans: renderPlans, plan: renderPlan, phototest: renderPhotoTest, medcheck: renderMedCheck, handoff: renderHandoff, ask: renderAsk, reports: renderReports }[name];
+  var fn = { simple: renderSimple, home: renderHome, recipes: renderRecipes, scan: renderScan, pantry: renderPantry, diary: renderDiary, settings: renderSettings, recipe: renderRecipe, fluids: renderFluids, trash: renderTrash, file: renderFile, kitchen: renderKitchen, mealplan: renderMealPlan, meds: renderMeds, help: renderHelp, timing: renderTiming, patterns: renderPatterns, visit: renderVisit, plans: renderPlans, plan: renderPlan, phototest: renderPhotoTest, medcheck: renderMedCheck, handoff: renderHandoff, ask: renderAsk, reports: renderReports }[name];
   var el = document.getElementById('screen');
   el.innerHTML = fn ? fn(arg) : '';
   // A new screen settles in once; a re-render of the same screen (after a save) stays still.
@@ -197,6 +197,9 @@ function renderKitchenIdeas() {
   var useUp = State.recipes.filter(function (r) { return (S.linesByRecipe[r.id] || []).some(function (l) { return expIds[l.ingredient_id]; }); });
   var restock = Logic.restockSuggestions(State.pantry, S.usageByIng, S.ingById);
   var html = profileSwitcher();
+  // A family on the renal starter pack sees its meal plan first; everyone else finds it at the bottom.
+  var renalPlan = hasRenalPack();
+  if (renalPlan) html += '<h2>Meal plan</h2>' + mealPlanCard();
   if (!State.recipes.length) html += '<div class="card"><h3>Welcome</h3><p class="muted">Add a recipe and a few pantry items and this screen fills in with what you can cook tonight. Try <b>Settings &rarr; Load sample data</b> to see it working.</p></div>';
   html += '<h2>Cook tonight</h2>' + (cookNow.length ? cookNow.slice(0, 6).map(recipeCard).join('') : kitchenEmpty('Nothing you can cook from the pantry yet.', 'Add a recipe', 'add', 'empty-kitchen'));
   html += '<h2>One trip away</h2>' + (oneTrip.length ? oneTrip.slice(0, 6).map(recipeCard).join('') : kitchenEmpty('No recipes one shopping trip away.', 'See the pantry', 'pantry'));
@@ -204,6 +207,7 @@ function renderKitchenIdeas() {
   if (restock.length) html += '<h2>Restock</h2>' + restock.map(function (s) { return '<div class="list-item"><div class="grow"><b>' + esc(S.ingById[s.ingredient_id].name) + '</b><div class="muted">' + esc(s.why) + '</div></div><button class="btn sm" onclick="addToList(\'' + s.ingredient_id + '\',\'low_stock\')">+ list</button></div>'; }).join('');
   var open = State.shopping.filter(function (s) { return !s.done; });
   if (open.length) html += '<h2>Shopping list (' + open.length + ')</h2>' + renderShoppingList(open);
+  if (!renalPlan) html += '<h2>Starter meal plans</h2>' + mealPlanCard();
   return html;
 }
 // Walk-the-store order. Each device keeps its own (stores differ); the default suits most US groceries.
@@ -1530,7 +1534,7 @@ function packSummary(pack) {
 function starterPacks(pid) {
   openSheet('<h2 style="margin-top:0">Starter packs</h2><p class="muted">Pre-filled, editable rule sets based on public guidelines. They are a starting point for a conversation with a doctor or dietitian, not a prescription.</p>' +
     Object.keys(PACKS).map(function (n) { return '<div class="card row between"><div><b>' + esc(n) + '</b><div class="muted">' + packSummary(PACKS[n]) + '</div></div><button class="btn sm" onclick="applyPack(\'' + pid + '\',\'' + esc(n) + '\')">Apply</button></div>'; }).join('') +
-    '<div class="btn-row"><button class="btn ghost" onclick="loadRenalRecipes()">Add renal-friendly recipes</button><button class="btn ghost" onclick="closeSheet()">Close</button></div>');
+    '<div class="btn-row"><button class="btn ghost" onclick="loadRenalRecipes()">Add renal-friendly recipes</button><button class="btn ghost" onclick="closeSheet();showScreen(\'mealplan\')">See the renal-friendly week</button><button class="btn ghost" onclick="closeSheet()">Close</button></div>');
 }
 function applyPack(pid, name) {
   var pack = PACKS[name]; var p = State.profiles.find(function (x) { return x.id === pid; });

@@ -556,4 +556,49 @@ t('noteAlerts: one per note, no note words in the text', function () {
   assert.strictEqual(Logic.noteAlerts(recs, [{ id: 'P', person_name: 'Mom' }], '2026-12-01T00:00:00Z').length, 0);
 });
 
+// The starter meal plan (assets/js/mealplan.js) is data plus screen code; only its data is loaded here.
+vm.runInContext(fs.readFileSync(path.join(__dirname, '../assets/js/mealplan.js'), 'utf8'), ctx);
+var RENAL_INGS = vm.runInContext('RENAL_INGS', ctx), RENAL_RECIPES = vm.runInContext('RENAL_RECIPES', ctx), RENAL_WEEK = vm.runInContext('RENAL_WEEK', ctx);
+function starterIngs() { return RENAL_INGS.map(function (r, i) { return { id: 'i' + i, name: r[0], category: r[1], kcal_100g: r[2], protein_g: r[3], carbs_g: r[4], fat_g: r[5], fiber_g: r[6], sodium_mg: r[7], sugar_g: r[8], potassium_mg: r[9] }; }); }
+t('renal starter: every recipe line names a starter ingredient exactly', function () {
+  var ings = starterIngs();
+  RENAL_RECIPES.forEach(function (r) {
+    r.lines.split('\n').forEach(function (line) {
+      var p = Units.parseLine(line);
+      assert.ok(Logic.exactIngredient(p.name, ings), r.title + ': "' + line + '" has no exact starter ingredient');
+    });
+  });
+});
+t('renal week: every menu and snack cell points at a starter recipe', function () {
+  var titles = {}; RENAL_RECIPES.forEach(function (r) { titles[r.title] = true; });
+  var cells = RENAL_WEEK.snacks.slice();
+  RENAL_WEEK.days.forEach(function (d) { cells.push(d[1], d[2], d[3]); });
+  cells.forEach(function (c) { if (c[1] != null) assert.ok(titles[c[1]], 'no starter recipe titled ' + c[1]); });
+  assert.strictEqual(RENAL_WEEK.days.length, 7);
+});
+t('renal week: shopping lines are unique and go to a known aisle', function () {
+  var aisles = ['produce', 'bakery', 'meat', 'seafood', 'dairy', 'pantry', 'spice', 'frozen', 'drink', 'other'], seen = {};
+  RENAL_WEEK.list.forEach(function (row) {
+    var n = Units.normalizeName(row[0]);
+    assert.ok(!seen[n], 'listed twice: ' + row[0]); seen[n] = true;
+    assert.ok(aisles.indexOf(row[3]) > -1, row[0] + ' has aisle ' + row[3]);
+  });
+});
+t('renal starter: snack carbs land near the plan targets', function () {
+  var ings = starterIngs(), byId = {}; ings.forEach(function (i) { byId[i.id] = i; });
+  function carbs(title) {
+    var r = RENAL_RECIPES.find(function (x) { return x.title === title; });
+    var lines = r.lines.split('\n').map(function (line) { var p = Units.parseLine(line); return { ingredient_id: Logic.exactIngredient(p.name, ings).id, qty: p.qty, unit: p.unit, name: p.name }; });
+    return Logic.recipeNutrition(r, lines, byId).perServing.carbs_g;
+  }
+  var apple = carbs('Apple slices with cream cheese'), taco = carbs('Small bean and cheese taco (renal remix)'), dip = carbs('Cucumber with dill sour cream dip');
+  assert.ok(apple >= 10 && apple <= 18, 'apple snack carbs ' + apple);
+  assert.ok(taco >= 14 && taco <= 26, 'taco carbs ' + taco);
+  assert.ok(dip <= 6, 'dip carbs ' + dip);
+});
+t('renal week: screen text uses neutral words (no her or she)', function () {
+  var text = JSON.stringify([RENAL_WEEK, RENAL_RECIPES]);
+  assert.ok(!/\b(her|she|hers|herself)\b/i.test(text), 'found a gendered word');
+});
+
 console.log(n + ' tests passed');
