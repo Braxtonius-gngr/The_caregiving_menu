@@ -78,7 +78,7 @@ Try it without any setup: **Settings → This phone only → Load sample data**.
    ```
 
    It creates the tables, privacy rules and photo bucket, deploys all four cloud functions (`brain`, `lookup`, `account`, `notify`), and stores your Anthropic key, the optional free USDA key and the optional push keys as project secrets. Add `--dry-run` to see the steps first.
-3. In the Supabase dashboard, under Authentication > URL Configuration, set the Site URL to where the app lives and add it to the Redirect URLs. To offer Google sign-in, turn on the Google provider there too.
+3. In the Supabase dashboard, under **Authentication > URL Configuration**, set the Site URL to where the app lives (for GitHub Pages, `https://<you>.github.io/<repo>/`) and add the same address to the Redirect URLs. Sign-in links and Google sign-in both come back to this address. To offer Google sign-in as well, follow [Google sign-in](#google-sign-in) below.
 4. Open the app, go to **Settings > Cloud sync**, paste the project URL and the anon (public) key, then sign in.
 5. Under **Settings > Family**, tap **Invite a caregiver** (can log) or **Invite a viewer** (read only) and send the link. Opening it on their phone connects the app; once they sign in they join your family and are asked for their name. Owners can change roles, remove people, add a second owner and cancel old links from the same screen.
 
@@ -86,6 +86,25 @@ Optional:
 
 - **Phone notifications:** give the setup script the push key pair (`VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_JWK`) when it asks, or set them as project secrets later. The public half must match `VAPID_PUBLIC_KEY` in `assets/js/config.js`. A scheduled job runs the `notify` function every 10 minutes. On iPhone, notifications only work once the app is added to the home screen.
 - **Phone number checks:** add `TWILIO_ACCOUNT_SID` and `TWILIO_AUTH_TOKEN`; the `lookup` function uses Twilio Lookup v2. Without them the app only checks the digit count.
+
+### Google sign-in
+
+The app always offers an emailed sign-in link. Google sign-in is optional and takes about 10 minutes, once per Supabase project.
+
+1. In the Supabase dashboard, open **Authentication > Sign In / Providers > Google** and copy the **Callback URL** it shows. It looks like `https://<project-ref>.supabase.co/auth/v1/callback`. Leave the page open.
+2. In the [Google Cloud console](https://console.cloud.google.com/), create a project (or pick one) for the app.
+3. Open **Google Auth Platform > Branding** (called **OAuth consent screen** in older menus). Fill in the app name, a support email and a developer contact email. Under **Audience**, choose **External**.
+4. Under **Branding > Authorized domains**, add `supabase.co` and the domain the app lives on (for GitHub Pages, `github.io`).
+5. Under **Data Access**, keep only the basic scopes: `openid`, `.../auth/userinfo.email` and `.../auth/userinfo.profile`. These need no Google review.
+6. Open **Clients > Create client**. Choose **Web application** and give it a name.
+   - **Authorized JavaScript origins:** the app's origin with no path, for example `https://<you>.github.io`.
+   - **Authorized redirect URIs:** the Callback URL from step 1. Only this one: Google sends people back to Supabase, and Supabase then sends them to the app.
+7. Create it, then copy the **Client ID** and **Client secret**.
+8. Back in Supabase on the Google provider page, turn on **Enable Sign in with Google**, paste the Client ID and Client secret, and save.
+9. While the Google app is in **Testing**, only the test users you list under **Audience** can sign in. Add each family member's Google address there, or press **Publish app** to let anyone with the link sign in. With only the basic scopes, publishing needs no review.
+10. Open the app, tap **Continue with Google**, and check that you land back in the app signed in. The button shows when `GOOGLE_SIGNIN` is `true` in `assets/js/config.js`; set it to `false` to hide the button until this setup is done.
+
+If Google shows `redirect_uri_mismatch`, the redirect URI in step 6 does not match Supabase's Callback URL exactly. If you land on the Site URL instead of where you started, add that address to the Redirect URLs in step 3.
 
 The anon key is meant to be public; row-level security keeps each family's data private. The AI function uses Claude Opus 5.5 by default (`CLAUDE_MODEL` overrides it) and only signed-in family members can call it. Each call is counted in the family AI balance.
 

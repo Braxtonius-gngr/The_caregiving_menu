@@ -245,6 +245,8 @@ Design language: large tap targets, plain words, a back button that behaves like
 
 ## 13. Decisions that you can overrule
 
+The numbered design decisions that code comments point to (P-007, P-020, P-027, P-028, D-021) are summarized in [decisions.md](decisions.md).
+
 - **Vanilla JS, no framework, no build step.** Classic scripts, global functions, two-space indent.
 - **Nothing from the AI saves without a person checking it.**
 - **D-021: AI-drafted medicine schedules need a recorded pharmacist or doctor approval** before they count.
@@ -268,7 +270,7 @@ Inferred from the welcome screen, the tab order and the last several migrations,
 Proposed next steps, for you to confirm or cut:
 
 1. Transcription for recorded visits.
-2. Decide how the app refers to the cared-for person in its own words (see open questions).
+2. Settle how the app refers to the cared-for person in its own words (see open questions).
 
 ---
 
@@ -282,7 +284,12 @@ Proposed next steps, for you to confirm or cut:
 
 ## 16. Open questions, none blocking
 
-1. Many screens say "her" ("Ask her file", "Her medicines"). Keep that, use the person's name, or use neutral words for other families?
-2. Code comments point to design notes in `product/design/` (for example P-020, P-027), which are not in this repo. Should a public summary of those decisions live here?
-3. Is the name "The Caregiving Menu" staying now that the menu is one part of the app?
-4. Should "Turning on the cloud" in the README cover Google sign-in setup step by step?
+Settled on 2026-12-15:
+
+- **Name:** "The Caregiving Menu" stays, unless a clearly better name comes up.
+- **Design decisions:** a public summary now lives in [decisions.md](decisions.md), with each decision ID that code comments point to.
+- **Google sign-in:** the README's "Turning on the cloud" section now walks through it step by step.
+
+Still open:
+
+1. Many screens say "her" ("Ask her file", "Her medicines"). The answer was to keep it ambiguous; whether that means neutral words on every screen or leaving the wording as it is has not been settled yet.
