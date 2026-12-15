@@ -270,7 +270,7 @@ Inferred from the welcome screen, the tab order and the last several migrations,
 Proposed next steps, for you to confirm or cut:
 
 1. Transcription for recorded visits.
-2. Settle how the app refers to the cared-for person in its own words (see open questions).
+2. Switch the AI prompts to neutral words too, so AI answers match the screens.
 
 ---
 
@@ -282,14 +282,11 @@ Proposed next steps, for you to confirm or cut:
 
 ---
 
-## 16. Open questions, none blocking
+## 16. Open questions
 
-Settled on 2026-12-15:
+All four were settled on 2026-12-15:
 
 - **Name:** "The Caregiving Menu" stays, unless a clearly better name comes up.
 - **Design decisions:** a public summary now lives in [decisions.md](decisions.md), with each decision ID that code comments point to.
 - **Google sign-in:** the README's "Turning on the cloud" section now walks through it step by step.
-
-Still open:
-
-1. Many screens say "her" ("Ask her file", "Her medicines"). The answer was to keep it ambiguous; whether that means neutral words on every screen or leaving the wording as it is has not been settled yet.
+- **How screens refer to the person cared for:** neutral words. Screens say "Ask the file", "Medicines" and "Usual day" instead of "her". AI prompts still say "her" for now, so AI answers may too.

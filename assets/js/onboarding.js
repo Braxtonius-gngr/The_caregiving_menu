@@ -2,7 +2,7 @@
  * - Signed out with nobody cared for yet: Today shows a welcome card (Google, or email).
  * - Signed in with nobody cared for yet: two short screens (who, and their permission).
  * - Then a Getting started card on Today until its four steps are done (families set up this way only).
- * - The AI notice shows once per person before the first Snap it / Say it / Scribe / Ask her file.
+ * - The AI notice shows once per person before the first Snap it / Say it / Scribe / Ask the file.
  * Consents are stored in the consents table (who, what, version, when). */
 
 var TS_URL = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
@@ -166,9 +166,9 @@ function aiGate(run, manual) {
   if (aiNoticeSeen()) return run();
   S.aiGate = { run: run, manual: manual };
   openSheet('<h2 style="margin-top:0">Before you use the AI helpers</h2>' +
-    '<ul><li>Photos, your words and her saved notes are sent to our AI service (Anthropic) to fill in forms and answer questions. They are not used to train AI.</li>' +
+    '<ul><li>Photos, your words and the saved notes are sent to our AI service (Anthropic) to fill in forms and answer questions. They are not used to train AI.</li>' +
     '<li>Nothing is saved until you check it, and anything it isn&rsquo;t sure of is flagged for a person to confirm.</li>' +
-    '<li>It is not medical advice. Questions about treatment go to her care team.</li></ul>' +
+    '<li>It is not medical advice. Questions about treatment go to the care team.</li></ul>' +
     '<div class="btn-row"><button class="btn" onclick="aiGateOk()">OK, continue</button><button class="btn ghost" onclick="aiGateManual()">Type it myself instead</button></div>');
 }
 function aiGateOk() {

@@ -20,7 +20,7 @@ function openCapture() {
     tile('scale', 'Weight', '', 'logWeight()') +
     tile('pill', 'Medicines', 'mark doses', 'closeSheet();showScreen(\'meds\',{pid:' + a + '})') +
     tile('meal', 'Meal', '', 'logFood()') +
-    tile('exercise', 'Exercise', 'from her therapy list', 'closeSheet();showScreen(\'home\')') +
+    tile('exercise', 'Exercise', 'from the therapy list', 'closeSheet();showScreen(\'home\')') +
     tile('note', 'Visit notes', 'Scribe', 'scribeIt(' + a + ')') +
     tile('update', 'Note or update', 'for the family', 'editRecord(null,\'update\',' + a + ')') +
     tile('doc', 'Paper or document', '', 'snapIt(' + a + ')') +
@@ -59,18 +59,18 @@ function todayExercises(pid) {
   }).filter(Boolean);
   var unscheduled = ex.filter(function (r) { return !wkSlots(r).length; }).length;
   return '<div class="card"><div class="row between"><h3>' + icon('exercise') + ' Exercises</h3><button class="btn sm ghost writer-only" onclick="openWorkoutSchedule(' + a + ')">' + (rows.length || unscheduled < ex.length ? 'Edit schedule' : 'Make a schedule') + '</button></div>' +
-    (rows.length ? scrollList(rows, 3) : (ex.some(function (r) { return wkSlots(r).length; }) ? '<p class="muted">No workout scheduled today.</p>' : '<p>' + ex.length + ' exercise' + (ex.length === 1 ? '' : 's') + ' from her therapy sheet. <b>Make a schedule</b> to group them into workouts (morning, evening...) on the days she does them.</p>')) +
+    (rows.length ? scrollList(rows, 3) : (ex.some(function (r) { return wkSlots(r).length; }) ? '<p class="muted">No workout scheduled today.</p>' : '<p>' + ex.length + ' exercise' + (ex.length === 1 ? '' : 's') + ' from the therapy sheet. <b>Make a schedule</b> to group them into workouts (morning, evening...) on the days they are done.</p>')) +
     (rows.length && unscheduled ? '<p class="muted">' + unscheduled + ' exercise' + (unscheduled === 1 ? ' is' : 's are') + ' not in the schedule.</p>' : '') + '</div>';
 }
 
 /* Make a schedule: which workout each exercise belongs to, and on which days. */
 function openWorkoutSchedule(pid) {
   var ex = wkActive(pid), a = pid ? '\'' + pid + '\'' : 'null';
-  if (!ex.length) return toast('No exercises yet. Snap her therapy sheet or add them in File → Therapy.');
+  if (!ex.length) return toast('No exercises yet. Snap the therapy sheet or add them in File → Therapy.');
   var days = {}; ex.forEach(function (r) { String((r.fields || {}).days || '').split(',').filter(Boolean).forEach(function (d) { days[d] = true; }); });
   var anyDays = Object.keys(days).length;
   openSheet('<h2 style="margin-top:0">' + icon('exercise') + ' Workout schedule</h2>' +
-    '<p class="muted">Tick when she does each exercise. Exercises ticked for the same time become one workout on Today.</p>' +
+    '<p class="muted">Tick each exercise when it is done. Exercises ticked for the same time become one workout on Today.</p>' +
     '<label>Days</label><div class="chips" id="wkDays">' + WK_DAYS.map(function (d) { var on = !anyDays || days[d[0]]; return '<button type="button" class="chip' + (on ? ' on' : '') + '" data-v="' + d[0] + '" aria-pressed="' + on + '" onclick="toggleChip(this)">' + d[1] + '</button>'; }).join('') + '</div>' +
     '<div class="btn-row"><button type="button" class="btn sm ghost" onclick="wkSetAll(\'morning\')">All in the morning</button><button type="button" class="btn sm ghost" onclick="wkSetAll(\'morning,evening\')">Morning and evening</button><button type="button" class="btn sm ghost" onclick="wkSetAll(\'\')">Clear</button></div>' +
     scrollList(ex.map(function (r) {
@@ -119,7 +119,7 @@ function wkShow() {
     (f.how ? '<p class="wk-how">' + esc(f.how) + '</p>' : '') +
     (f.notes ? '<p class="prewrap">' + esc(f.notes) + '</p>' : '') +
     '<div class="btn-row wk-btns"><button class="btn" onclick="wkStep(\'done\')">&#10003; Done</button><button class="btn ghost" onclick="wkStep(\'skipped\')">Skip</button></div>' +
-    '<p class="muted">Stop and call the therapist if she has pain, dizziness or shortness of breath.</p>' +
+    '<p class="muted">Stop and call the therapist if there is pain, dizziness or shortness of breath.</p>' +
     '<div class="btn-row"><button class="btn ghost sm" onclick="closeSheet()">Stop for now</button></div>');
 }
 function wkStep(status) {

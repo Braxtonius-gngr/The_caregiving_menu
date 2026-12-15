@@ -15,7 +15,7 @@ function connectCuff(pid) {
   openSheet('<h2 style="margin-top:0">Get readings from the cuff</h2>' +
     (cuffSupported() ? '' : '<p class="note">This phone or browser can\'t use Bluetooth from a web page. Use Chrome on an Android phone, or <b>Snap the cuff screen</b> instead.</p>') +
     '<ol class="q-list"><li>Turn the cuff <b>off</b>.</li><li>First time only: hold the cuff\'s Bluetooth / transfer button 3 to 5 seconds until a <b>P</b> flashes (pairing). After that, a short press until it flashes <b>O</b> (send readings).</li><li>Tap <b>Search</b> and pick the cuff (often named BLESmart...). If the phone asks to pair, allow it.</li></ol>' +
-    '<label for="cuffUser">Her user number on the cuff</label><select id="cuffUser"><option value="1"' + (cuffUser(pid) === 1 ? ' selected' : '') + '>User 1</option><option value="2"' + (cuffUser(pid) === 2 ? ' selected' : '') + '>User 2</option></select>' +
+    '<label for="cuffUser">User number on the cuff</label><select id="cuffUser"><option value="1"' + (cuffUser(pid) === 1 ? ' selected' : '') + '>User 1</option><option value="2"' + (cuffUser(pid) === 2 ? ' selected' : '') + '>User 2</option></select>' +
     '<div class="btn-row"><button class="btn" onclick="searchCuff(' + pidArg(pid) + ')"' + (cuffSupported() ? '' : ' disabled') + '>Search</button><button class="btn ghost" onclick="closeSheet()">Close</button></div>' +
     '<div id="cuffResult" aria-live="polite"></div>' +
     '<details><summary class="muted">Connection log</summary><pre id="cuffLog" class="prewrap cuff-log">' + esc((S.cuffLog || []).join('\n')) + '</pre><button class="btn sm ghost" onclick="copyText((S.cuffLog||[]).join(\'\\n\'),\'Log copied\')">Copy log</button></details>');

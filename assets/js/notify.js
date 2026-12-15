@@ -3,7 +3,7 @@
  * notify, every 10 minutes) works out what is due with the same rules as Today and sends each alert
  * once. Permission is asked only when the person taps Turn on, never on first open. */
 
-var NOTIFY_KINDS = [['doses', 'A dose not marked', '3 hours after its set time. Not while she is in care elsewhere.'],
+var NOTIFY_KINDS = [['doses', 'A dose not marked', '3 hours after its set time. Not during a stay in care elsewhere.'],
   ['readings', 'Readings past the care team’s numbers', 'Also weight alerts and weight going up 3 mornings in a row.'],
   ['refills', 'Refills running low', 'When a counted supply has 5 days or fewer left.'],
   ['notes', 'New notes from the family', 'When someone saves a long note. Only whose file it is in shows on the lock screen, never the note.']];

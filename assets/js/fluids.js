@@ -217,7 +217,7 @@ function careSettingsFields(p) {
     '<div class="row">' + limitInput('csSugarHi', 'Blood sugar above (mg/dL)', cs.glucose_high) + limitInput('csSugarLo', 'Blood sugar below (mg/dL)', cs.glucose_low) + '</div>' +
     '<div class="row">' + limitInput('csTempHi', 'Temperature above (&deg;F)', cs.temp_high) + '<div class="grow"><label for="csVitalSrc">Set by</label><input id="csVitalSrc" placeholder="Heart clinic, 2026-11-25" value="' + esc(cs.vitals_source || '') + '"></div></div>' +
     '<label for="csCallSigns">When to call (in the care team&rsquo;s words, one per line)</label><textarea id="csCallSigns" rows="3" placeholder="Short of breath lying flat&#10;Ankles more swollen than usual">' + esc(cs.call_signs || '') + '</textarea>' +
-    '<h3>Her usual day</h3><p class="muted">Used to line medicine times up with her day.</p>' +
+    '<h3>Usual day</h3><p class="muted">Used to line medicine times up with the day.</p>' +
     '<div class="row"><div class="grow"><label for="csWake">Usually wakes</label><input id="csWake" type="time" value="' + esc(cs.wake_time || '') + '"></div>' +
     '<div class="grow"><label for="csBed">Usually goes to bed</label><input id="csBed" type="time" value="' + esc(cs.bed_time || '') + '"></div></div>';
 }

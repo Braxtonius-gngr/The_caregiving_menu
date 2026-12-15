@@ -44,7 +44,7 @@ function renderFile(arg) {
     (prof ? '' : '<p class="muted">Add the person you care for in Settings first.</p>') +
     '<div class="seg scrolls" role="tablist">' + FILE_SECTIONS.map(function (s) { return '<button role="tab" aria-selected="' + (s[0] === section) + '" class="seg-btn' + (s[0] === section ? ' on' : '') + '" onclick="' + go({ pid: pid, section: s[0] }) + '">' + s[1] + '</button>'; }).join('') + '</div>';
   if (!prof) return head;
-  head += '<div class="btn-row"><button class="btn sm ghost" onclick="showScreen(\'ask\',{pid:' + (pid ? '\'' + pid + '\'' : 'null') + '})">' + icon('chat') + ' Ask her file</button></div>';
+  head += '<div class="btn-row"><button class="btn sm ghost" onclick="showScreen(\'ask\',{pid:' + (pid ? '\'' + pid + '\'' : 'null') + '})">' + icon('chat') + ' Ask the file</button></div>';
   var body = { summary: fileSummary, team: fileTeam, labs: fileLabs, visits: fileVisits, therapy: fileTherapy, documents: fileDocuments, updates: fileUpdates, export: fileExport }[section] || fileSummary;
   // A file with nothing in it yet opens with a tidy folder, so the screen reads as ready, not broken.
   var empty = section === 'summary' && !(State.records || []).some(function (r) { return !r.deleted && (r.for_profile_id || null) === (pid || null); });
@@ -80,7 +80,7 @@ function allergyAsk(pid) {
   var on = noAllergiesOn(pid), a = pid ? '\'' + pid + '\'' : 'null';
   if (on) return '<p><b>No known allergies</b> <span class="muted">(the family confirmed ' + esc(on) + ')</span> <button class="linkish writer-only" onclick="setNoAllergies(' + a + ',false)">Undo</button></p>';
   if (!pid) return '<p class="muted">None recorded.</p>';
-  return '<div class="note"><b>Not answered yet.</b> A hospital or a new nurse asks this first. Does she have any allergies, to medicines, food or latex?' +
+  return '<div class="note"><b>Not answered yet.</b> A hospital or a new nurse asks this first. Are there any allergies, to medicines, food or latex?' +
     '<div class="btn-row writer-only"><button class="btn sm" onclick="setNoAllergies(' + a + ',true)">No known allergies</button>' + addBtn('allergy', pid, 'Add an allergy') + '</div></div>';
 }
 function setNoAllergies(pid, yes) {
@@ -250,7 +250,7 @@ function editRecord(id, kind, pid) {
       var on = String(v).split(','), times = fl.slot_times || {};
       return '<label>' + label + '</label><div class="chips" id="' + fid + '">' + MED_SLOTS.map(function (s) { var sel = on.indexOf(s[0]) >= 0; return '<button type="button" class="chip' + (sel ? ' on' : '') + '" data-v="' + s[0] + '" aria-pressed="' + sel + '" onclick="toggleChip(this)">' + s[1] + '</button>'; }).join('') + '</div>' +
         '<div class="slot-times">' + MED_SLOTS.filter(function (s) { return s[2] != null; }).map(function (s) { return '<label class="slot-time"><span class="muted">' + s[1] + '</span><input type="time" id="rf-st-' + s[0] + '" value="' + esc(times[s[0]] || '') + '" placeholder="' + pad2(s[2]) + ':00"></label>'; }).join('') + '</div>' +
-        '<p class="muted">Set a time only if she takes it at a set time; blank uses ' + MED_SLOTS.filter(function (s) { return s[2] != null; }).map(function (s) { return s[1].toLowerCase() + ' ' + (s[2] % 12 || 12) + (s[2] < 12 ? ' am' : ' pm'); }).join(', ') + '. A dose shows as due an hour before and overdue two hours after.</p>' + (fl.time ? '<p class="muted">Earlier note on timing: ' + esc(fl.time) + '</p>' : '');
+        '<p class="muted">Set a time only if it is taken at a set time; blank uses ' + MED_SLOTS.filter(function (s) { return s[2] != null; }).map(function (s) { return s[1].toLowerCase() + ' ' + (s[2] % 12 || 12) + (s[2] < 12 ? ' am' : ' pm'); }).join(', ') + '. A dose shows as due an hour before and overdue two hours after.</p>' + (fl.time ? '<p class="muted">Earlier note on timing: ' + esc(fl.time) + '</p>' : '');
     }
     if (type === 'date') return '<label for="' + fid + '">' + label + '</label><input id="' + fid + '" type="date" value="' + esc(v) + '">';
     if (type === 'datetime') { var dv = v ? localDay(new Date(v).toISOString()) + 'T' + localTime(new Date(v).toISOString()) : ''; return '<label for="' + fid + '">' + label + '</label><input id="' + fid + '" type="datetime-local" value="' + dv + '">'; }
@@ -504,7 +504,7 @@ function slotsText(r) {
 }
 var LABEL_KEYS = [['label_boxed', 'boxed_warning'], ['label_how', 'how_to_take'], ['label_side', 'side_effects'], ['label_warn', 'warnings'], ['label_inter', 'interactions'], ['label_patients', 'for_patients'], ['label_older', 'older_adults']];
 function labelHelp(fl) {
-  return '<p class="muted">Official label text, shortened. It is written for everyone, so change or replace any of it with what her doctor or pharmacist said. Whatever is saved here is what the app shows.' +
+  return '<p class="muted">Official label text, shortened. It is written for everyone, so change or replace any of it with what the doctor or pharmacist said. Whatever is saved here is what the app shows.' +
     (fl.label_source ? ' Filled from <a href="' + esc(fl.label_source) + '" target="_blank" rel="noopener">the FDA label</a>' + (fl.label_date ? ' dated ' + esc(fl.label_date) : '') + '.' : '') + '</p>';
 }
 /* The FDA label, found by name (the lookup also asks RxNorm, so brand and store names work), then
@@ -527,7 +527,7 @@ function labelLookup(name, bottle) {
 function labelSaidHint(r, name) {
   var d = r.d, what = (d.generic || d.brand || name).toLowerCase();
   return (r.plain ? 'Put into plain words from the FDA label for ' : 'Filled from the FDA label for ') + esc(what) + (d.label_date ? ' (' + esc(d.label_date) + ')' : '') + '. ' +
-    (d.source ? '<a href="' + esc(d.source) + '" target="_blank" rel="noopener">Read the full label</a>. ' : '') + 'Check it and change anything her doctor or pharmacist said differently.';
+    (d.source ? '<a href="' + esc(d.source) + '" target="_blank" rel="noopener">Read the full label</a>. ' : '') + 'Check it and change anything the doctor or pharmacist said differently.';
 }
 // Fills empty boxes; asks before replacing text that is already there.
 function fillFromLabel() {

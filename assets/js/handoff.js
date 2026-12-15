@@ -33,7 +33,7 @@ function renderHandoff(arg) {
     '<div class="chips">' + '<button class="chip' + (!(arg && arg.hours) ? ' on' : '') + '" onclick="showScreen(\'handoff\',{pid:' + (pid ? '\'' + pid + '\'' : 'null') + '})">Since last time</button>' + pick(8, '8 hours') + pick(24, '1 day') + pick(72, '3 days') + '</div>' +
     '<div class="btn-row"><button class="btn" onclick="handoffDone()">&#10003; Got it</button>' + (h.empty ? '' : '<button class="btn ghost" onclick="handoffSay()">Say it in a few lines</button><button class="btn ghost" onclick="copyText(handoffText(), \'Copied\')">Copy</button>') + '</div>' +
     '<div id="handoffSay" aria-live="polite"></div></div>';
-  if (h.empty && !h.checks.length) return html + '<div class="card empty-art">' + art('caught-up', 'small') + '<p class="muted">Nothing was logged for her in this time. You are all caught up.</p></div>';
+  if (h.empty && !h.checks.length) return html + '<div class="card empty-art">' + art('caught-up', 'small') + '<p class="muted">Nothing was logged in this time. You are all caught up.</p></div>';
   var day = careToday(), att = attentionItems(pid, day, fluidEntriesFor(pid, day), planFor(pid, day));
   html += att.length ? '<div class="card attention"><h3>' + icon('alert') + ' Needs attention now</h3><ul>' + att.map(function (f) { return '<li>' + f.text + '</li>'; }).join('') + '</ul></div>' : '';
   html += section(icon('pill') + ' Medicines',
@@ -58,7 +58,7 @@ function renderHandoff(arg) {
   html += section(icon('update') + ' Updates', h.updates.length ? '<ul>' + h.updates.map(function (u) { var hl = (u.fields || {}).highlights; return li(handoffTime(u.occurred_at), handoffWho(u), hl && hl.headline ? '<span class="tappable" onclick="editRecord(\'' + u.id + '\')">' + hlBox(u) + '<span class="linkish">Read the whole note</span></span>' : esc((u.title ? u.title + ': ' : '') + ((u.fields || {}).text || ''))); }).join('') + '</ul>' : '');
   html += section(icon('tick') + ' Still to do', h.todo.length ? '<ul>' + h.todo.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>' : '');
   html += section(icon('question') + ' To double-check', h.checks.length ? '<ul>' + h.checks.map(function (r) { return '<li class="tappable" onclick="editRecord(\'' + r.id + '\')"><b>' + esc(r.title) + '</b>: ' + esc(checkLine(r)) + '</li>'; }).join('') + '</ul>' : '');
-  html += section(icon('folder') + ' Added or changed in her file', h.changed.length ? '<ul>' + h.changed.map(function (r) { return li(handoffTime(r.updated_at), handoffWho(r), '<span class="tappable" onclick="editRecord(\'' + r.id + '\')">' + esc((RECORD_KINDS[r.kind] || {}).label || r.kind) + ': ' + esc(r.title) + '</span>'); }).join('') + '</ul>' : '');
+  html += section(icon('folder') + ' Added or changed in the file', h.changed.length ? '<ul>' + h.changed.map(function (r) { return li(handoffTime(r.updated_at), handoffWho(r), '<span class="tappable" onclick="editRecord(\'' + r.id + '\')">' + esc((RECORD_KINDS[r.kind] || {}).label || r.kind) + ': ' + esc(r.title) + '</span>'); }).join('') + '</ul>' : '');
   return html;
 }
 function handoffDone() {
@@ -69,7 +69,7 @@ function handoffDone() {
 function handoffText(noNames) {
   var D = S.handoffData; if (!D) return '';
   var h = D.h, who = function (x) { return noNames ? '' : ' (' + handoffWho(x) + ')'; }, L = [];
-  L.push((noNames ? 'Her' : D.name) + ': ' + D.w.label);
+  L.push((noNames ? 'Handoff' : D.name) + ': ' + D.w.label);
   h.meds.given.forEach(function (r) { L.push(handoffTime(r.occurred_at) + ' ' + r.title + ' given' + who(r)); });
   h.meds.refused.forEach(function (r) { L.push(handoffTime(r.occurred_at) + ' ' + r.title + ' REFUSED' + ((r.fields || {}).note ? ': ' + r.fields.note : '') + who(r)); });
   h.meds.skipped.forEach(function (r) { L.push(handoffTime(r.occurred_at) + ' ' + r.title + ' skipped' + ((r.fields || {}).note ? ': ' + r.fields.note : '') + who(r)); });

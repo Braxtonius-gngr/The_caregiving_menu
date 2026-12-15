@@ -29,10 +29,10 @@ function timingQuestions(d) {
       if (has('with_food') && !Object.keys(d.meals).some(function (k) { var mt = d.meals[k]; var g = mt ? minutesBetween(actual, mt.typical) : null; return g != null && Math.abs(g) <= 45; })) qs.push(name + ': label says take with food, but the ' + when + ' dose (usually ' + actual + ') is not near a usual meal time. Should it move to a meal?');
       if (has('bedtime') && s.slot !== 'bedtime' && s.slot !== 'evening') qs.push(name + ': label mentions evening or bedtime, but it is given in the ' + when + '. Is that intended?');
       if (has('morning') && (s.slot === 'evening' || s.slot === 'bedtime')) qs.push(name + ': label suggests earlier in the day, but it is given in the ' + when + '. Is that intended?');
-      if (s.t.late >= 3) qs.push(name + ' (' + when + '): given 2+ hours late on ' + s.t.late + ' of the last ' + INSIGHT_DAYS + ' days. Would a different set time fit her day better?');
+      if (s.t.late >= 3) qs.push(name + ' (' + when + '): given 2+ hours late on ' + s.t.late + ' of the last ' + INSIGHT_DAYS + ' days. Would a different set time fit the day better?');
       if (s.t.skipped + s.t.unmarked >= 4) qs.push(name + ' (' + when + '): not given or not marked on ' + (s.t.skipped + s.t.unmarked) + ' days. Is the ' + when + ' dose hard to fit in?');
     });
-    if (has('separate')) qs.push(name + ': label says to keep it apart from some other medicines or foods: "' + x.cues.filter(function (k) { return k.cue === 'separate'; })[0].sentence + '". Are her other doses spaced far enough?');
+    if (has('separate')) qs.push(name + ': label says to keep it apart from some other medicines or foods: "' + x.cues.filter(function (k) { return k.cue === 'separate'; })[0].sentence + '". Are the other doses spaced far enough?');
   });
   return qs;
 }
@@ -40,8 +40,8 @@ function renderTiming(arg) {
   var pid = filePid(arg || {}), d = timingData(pid), qs = timingQuestions(d);
   var mt = function (k, label) { var x = d.meals[k]; return '<div class="vital"><span class="muted">' + label + '</span><b>' + (x ? esc(x.typical) : '&mdash;') + '</b>' + (x ? '<span class="muted">' + x.n + ' meals</span>' : '') + '</div>'; };
   var html = '<p class="muted">Last ' + INSIGHT_DAYS + ' days. Typical = the middle time; late = 2+ hours after the set time.</p>' +
-    '<div class="card"><h3>Her day</h3><div class="vitals">' + '<div class="vital"><span class="muted">Wakes</span><b>' + esc(d.wake || '—') + '</b></div>' + mt('breakfast', 'Breakfast') + mt('lunch', 'Lunch') + mt('dinner', 'Dinner') + '<div class="vital"><span class="muted">Bed</span><b>' + esc(d.bed || '—') + '</b></div></div>' +
-    (!d.wake || !d.bed ? '<p class="muted">Add her usual wake-up and bedtime in Settings &rarr; Diet profiles &rarr; Edit.</p>' : '') + '</div>';
+    '<div class="card"><h3>Usual day</h3><div class="vitals">' + '<div class="vital"><span class="muted">Wakes</span><b>' + esc(d.wake || '—') + '</b></div>' + mt('breakfast', 'Breakfast') + mt('lunch', 'Lunch') + mt('dinner', 'Dinner') + '<div class="vital"><span class="muted">Bed</span><b>' + esc(d.bed || '—') + '</b></div></div>' +
+    (!d.wake || !d.bed ? '<p class="muted">Add the usual wake-up and bedtime in Settings &rarr; Diet profiles &rarr; Edit.</p>' : '') + '</div>';
   if (!d.meds.length) html += '<p class="muted">No medicines yet. Add them in File &rarr; Summary.</p>';
   html += d.meds.map(function (x) {
     return '<div class="card"><div class="row between"><b>' + esc(x.med.title) + '</b><span class="muted">' + esc((x.med.fields || {}).dose || '') + '</span></div>' +
@@ -51,7 +51,7 @@ function renderTiming(arg) {
       }).join('') + '</table>' : '<p class="muted">Only when needed.</p>') +
       (x.cues.length ? '<div class="muted"><b>Label timing:</b> ' + x.cues.map(function (c) { return esc(c.label); }).join(' · ') + '</div>' : '<div class="muted">No timing rules found in the saved label text. Open the medicine and tap "Fill from the FDA label".</div>') + '</div>';
   }).join('');
-  html += '<h2>Questions for the pharmacist</h2>' + (qs.length ? '<ol class="q-list">' + qs.map(function (q) { return '<li>' + esc(q) + '</li>'; }).join('') + '</ol>' : '<p class="muted">Nothing stands out yet. These come from comparing her real times with the label text and her meals.</p>');
+  html += '<h2>Questions for the pharmacist</h2>' + (qs.length ? '<ol class="q-list">' + qs.map(function (q) { return '<li>' + esc(q) + '</li>'; }).join('') + '</ol>' : '<p class="muted">Nothing stands out yet. These come from comparing real dose times with the label text and meal times.</p>');
   html += '<div class="btn-row"><button class="btn" onclick="showScreen(\'plans\',{pid:' + pidArg(pid) + '})">Schedule drafts</button><button class="btn ghost" onclick="printTiming(' + pidArg(pid) + ')">Print for the pharmacist</button></div>';
   return html;
 }
@@ -60,19 +60,19 @@ function renderTiming(arg) {
 function patternsFor(pid) {
   var days = lastCareDays(28), w = Logic.missedBySlot(activeMeds(pid), dosesOf(pid), days, dayStart(), careSettingsOf(pid).care_stays || []);
   var slot = { key: 'missed_slot', title: 'One time of day missed more than the others', n: w ? w.due : 0, enough: !!w,
-    text: w ? slotName(w.slot) + ' doses were not marked given ' + w.missed + ' of ' + w.due + ' times in the last 28 days, clearly more than at other times. Would a different time, or a reminder, fit her day better?' : 'No one time of day stands out yet.' };
+    text: w ? slotName(w.slot) + ' doses were not marked given ' + w.missed + ' of ' + w.due + ' times in the last 28 days, clearly more than at other times. Would a different time, or a reminder, fit the day better?' : 'No one time of day stands out yet.' };
   return [slot].concat(Logic.patterns({ measurements: State.measurements || [], meds: medsOf(pid), doses: dosesOf(pid), diary: State.diary, stays: careSettingsOf(pid).care_stays || [] }, pid, days, dayStart()));
 }
 function renderPatterns(arg) {
   var pid = filePid(arg || {}), ps = patternsFor(pid);
-  return (ps.some(function (p) { return p.enough; }) ? '' : '<div class="empty-art">' + art('patterns', 'small') + '</div>') + '<p class="muted">Plain math on her own logs from the last 28 days. A pattern is a reason to ask, not proof of a cause. It needs enough days on both sides before it shows a number.</p>' +
+  return (ps.some(function (p) { return p.enough; }) ? '' : '<div class="empty-art">' + art('patterns', 'small') + '</div>') + '<p class="muted">Plain math on the logs saved here from the last 28 days. A pattern is a reason to ask, not proof of a cause. It needs enough days on both sides before it shows a number.</p>' +
     ps.map(function (p) { return '<div class="card' + (p.enough ? '' : ' faded') + '"><b>' + esc(p.title) + '</b><p>' + esc(p.text) + '</p>' + (p.enough ? '<div class="muted">Based on ' + p.n + ' days or readings.</div>' : '') + '</div>'; }).join('') +
     '<p class="muted">The more days have meds marked, morning weights, BP and meals logged, the more this can show.</p>';
 }
 function todayInsights(pid) {
   var ps = patternsFor(pid).filter(function (p) { return p.enough; }), drafts = recordsOf(pid, ['plan']).filter(function (r) { return (r.fields || {}).status === 'draft'; });
   return '<div class="card"><div class="row between"><h3>' + icon('chart') + ' Insights</h3><button class="btn sm ghost" onclick="showScreen(\'patterns\',{pid:' + pidArg(pid) + '})">Patterns</button></div>' +
-    (drafts.length ? '<div class="note">A medicine schedule draft is waiting for her pharmacist or doctor to approve. <button class="linkish" onclick="showScreen(\'plans\',{pid:' + pidArg(pid) + '})">Open</button></div>' : '') +
+    (drafts.length ? '<div class="note">A medicine schedule draft is waiting for the pharmacist or doctor to approve. <button class="linkish" onclick="showScreen(\'plans\',{pid:' + pidArg(pid) + '})">Open</button></div>' : '') +
     (ps.length ? ps.slice(0, 2).map(function (p) { return '<div class="list-item"><div class="grow"><b>' + esc(p.title) + '</b><div class="muted">' + esc(p.text) + '</div></div></div>'; }).join('') : '<p class="muted">Patterns show here once there are enough days logged.</p>') +
     '<div class="btn-row"><button class="btn sm" onclick="showScreen(\'visit\',{pid:' + pidArg(pid) + '})">' + icon('calendar') + ' Visit summary</button></div><p class="more-links"><button class="linkish" onclick="showScreen(\'timing\',{pid:' + pidArg(pid) + '})">Timing review</button> · <button class="btn sm ghost" onclick="askGuidance(' + pidArg(pid) + ')">Ask about current guidance</button></div></div>';
 }
@@ -172,7 +172,7 @@ function visitDraft() {
     var list = function (title, items) { return items && items.length ? '<h3>' + title + '</h3><ul class="visit-list">' + items.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : ''; };
     document.getElementById('visitAi').innerHTML = '<div class="card ai-draft"><p><b>' + esc(res.headline || '') + '</b></p>' + list('Questions to ask', res.questions_for_clinician) + list('Worth watching', res.watch_items) +
       '<p class="muted small">' + esc(res.caveats || 'Drafted by AI from the summary above. Check it before you bring it.') + '</p>' +
-      '<div class="btn-row"><button class="btn sm" onclick="addQuestionsToNotes()">Add questions to her notes</button><button class="btn sm ghost" onclick="shareSummary()">Share questions</button></div>' + aiWrongLink('appointment_summary') + '</div>';
+      '<div class="btn-row"><button class="btn sm" onclick="addQuestionsToNotes()">Add questions to the notes</button><button class="btn sm ghost" onclick="shareSummary()">Share questions</button></div>' + aiWrongLink('appointment_summary') + '</div>';
   }).catch(function (e) { var b = document.getElementById('visitAi'); if (b) b.innerHTML = '<div class="card"><p class="note">Could not draft: ' + esc(e.message) + '</p></div>'; });
 }
 
@@ -205,7 +205,7 @@ var QSHEET_SLOTS = ['morning', 'noon', 'evening', 'bedtime'];
 function qsheetOf(id) { return (State.records || []).find(function (r) { return r.id === id; }); }
 function qsheetSave(rec) { return DB.put('records', rec).then(loadAll).then(function () { if (Sync.enabled()) syncNow(); }); }
 function qsheetStart(pid) {
-  var qs = timingQuestions(timingData(pid)).map(function (q) { return { text: q, why: 'From Timing review: her real dose times compared with the label, her meals and sleep.', from: 'review', med_id: null, sources: [] }; });
+  var qs = timingQuestions(timingData(pid)).map(function (q) { return { text: q, why: 'From Timing review: real dose times compared with the label, meals and sleep.', from: 'review', med_id: null, sources: [] }; });
   DB.put('records', { kind: 'plan', for_profile_id: pid, title: 'Questions for the pharmacist', occurred_at: new Date().toISOString(), fields: { sheet: 2, status: 'to_ask', questions: qs } })
     .then(function (rec) { return loadAll().then(function () { if (Sync.enabled()) syncNow(); showScreen('plan', { id: rec.id }); }); })
     .catch(function (e) { toast(e.message); });
@@ -213,7 +213,7 @@ function qsheetStart(pid) {
 function qsheetResearch(id) {
   if (!Sync.enabled()) return toast('Turn on sync in Settings first');
   var rec = qsheetOf(id); if (!rec) return;
-  var pid = rec.for_profile_id; if (!activeMeds(pid).length) return toast('Add her medicines first');
+  var pid = rec.for_profile_id; if (!activeMeds(pid).length) return toast('Add the medicines first');
   var c = draftContext(pid), box = document.getElementById('qsStatus');
   if (box) box.innerHTML = '<p class="muted">Searching current trusted sources for questions to ask. This can take a minute or two...</p>';
   Sync.brain('timing_questions', { context: c.context }).then(function (d) {
@@ -227,7 +227,7 @@ function qsheetResearch(id) {
 }
 function qsheetAddOwn(id) {
   var rec = qsheetOf(id); if (!rec) return;
-  openSheet('<h2 style="margin-top:0" data-nosnap>Add a question</h2><label for="qsOwn">Your question</label><textarea id="qsOwn" rows="3" maxlength="500" placeholder="Can her water pill be given earlier so she isn’t up at night?"></textarea>' +
+  openSheet('<h2 style="margin-top:0" data-nosnap>Add a question</h2><label for="qsOwn">Your question</label><textarea id="qsOwn" rows="3" maxlength="500" placeholder="Can the water pill be given earlier so the nights are quieter?"></textarea>' +
     '<label for="qsMed">About which medicine (optional)</label><select id="qsMed"><option value="">Several or none</option>' + activeMeds(rec.for_profile_id).map(function (m) { return '<option value="' + m.id + '">' + esc(m.title) + '</option>'; }).join('') + '</select>' +
     '<div class="btn-row"><button class="btn" onclick="qsheetAddOwnSave(\'' + id + '\')">Add</button><button class="btn ghost" onclick="closeSheet()">Cancel</button></div>');
 }
@@ -283,7 +283,7 @@ function qsheetApply(id, i) {
 function renderPlans(arg) {
   var pid = filePid(arg || {}), all = recordsOf(pid, ['plan']).sort(byDateDesc);
   var sheets = all.filter(function (p) { return (p.fields || {}).sheet === 2; }), old = all.filter(function (p) { return (p.fields || {}).sheet !== 2; });
-  return '<p class="muted">Questions to take to her pharmacist or doctor about when her medicines are given. The app only suggests questions; they decide. A time changes only when you write down who said so.</p>' +
+  return '<p class="muted">Questions to take to the pharmacist or doctor about when the medicines are given. The app only suggests questions; they decide. A time changes only when you write down who said so.</p>' +
     '<div class="btn-row writer-only"><button class="btn" onclick="qsheetStart(' + pidArg(pid) + ')">Start a question sheet</button><button class="btn ghost" onclick="showScreen(\'timing\',{pid:' + pidArg(pid) + '})">Timing review</button></div>' +
     (sheets.length ? sheets.map(function (p) { var f = p.fields || {}; return '<div class="card tappable" onclick="showScreen(\'plan\',{id:\'' + p.id + '\'})"><b>' + esc(fmtWhen(p.occurred_at, true)) + '</b> <span class="badge ' + (f.status === 'answered' ? 'ok' : 'warn') + '">' + (f.status === 'answered' ? 'Answered' : 'To ask') + '</span><div class="muted">' + (f.questions || []).length + ' question(s)' + (f.answered_by ? ' · answered by ' + esc(f.answered_by) : '') + '</div></div>'; }).join('') : '<p class="muted">No question sheets yet.</p>') +
     (old.length ? '<h3>Older timing drafts</h3>' + old.map(function (p) { var f = p.fields || {}; return '<div class="card tappable" onclick="showScreen(\'plan\',{id:\'' + p.id + '\'})"><b>' + esc(fmtWhen(p.occurred_at, true)) + '</b> <span class="badge">' + esc(f.status === 'approved' ? 'Approved' : f.status === 'declined' ? 'Not approved' : 'Not acted on') + '</span></div>'; }).join('') : '');
@@ -318,7 +318,7 @@ function renderQSheet(p) {
     '<label for="qsRole">Role</label><select id="qsRole">' + QSHEET_ROLES.map(function (r) { return '<option' + (r === f.answerer_role ? ' selected' : '') + '>' + r + '</option>'; }).join('') + '</select>' +
     '<label for="qsDate">Date</label><input id="qsDate" type="date" value="' + esc(f.answered_on || careToday()) + '">' +
     '<div class="btn-row writer-only"><button class="btn" onclick="qsheetAnswers(\'' + p.id + '\')">Save answers</button><button class="btn ghost" onclick="showHistory(\'records\',\'' + p.id + '\')">History</button></div></div>' +
-    '<p class="muted">Questions only. Her pharmacist or doctor decides; nothing here is advice.</p>';
+    '<p class="muted">Questions only. The pharmacist or doctor decides; nothing here is advice.</p>';
 }
 function renderOldDraft(p) {
   var f = p.fields || {};
@@ -337,7 +337,7 @@ function qsheetPrint(id) {
   var f = p.fields || {}, prof = State.profiles.find(function (x) { return x.id === p.for_profile_id; }) || {};
   var meds = activeMeds(p.for_profile_id).map(function (m) { var mf = m.fields || {}; return '<li><b>' + esc(m.title) + '</b> ' + esc([mf.dose, slotsText(m)].filter(Boolean).join(', ')) + '</li>'; }).join('');
   printHtml('<h2>Questions for the pharmacist: ' + esc(prof.person_name || '') + '</h2><p class="muted">Prepared ' + esc(careToday()) + ' by the family. Questions only; you decide.</p>' +
-    '<h3>Her medicines and when they are given now</h3><ul>' + meds + '</ul><h3>Questions</h3><ol>' +
+    '<h3>Medicines and when they are given now</h3><ul>' + meds + '</ul><h3>Questions</h3><ol>' +
     (f.questions || []).map(function (q) { return '<li><b>' + esc(q.text) + '</b>' + (q.why ? '<br><span class="muted">' + esc(q.why) + '</span>' : '') + '<br>Answer: ______________________________________________</li>'; }).join('') +
     '</ol><p>Answered by: ____________________ Role: ____________ Date: __________</p>');
 }
@@ -352,7 +352,7 @@ function printPlan(id) { var p = (State.records || []).find(function (r) { retur
 
 /* ---------- ask about current guidance ---------- */
 function askGuidance(pid) {
-  openSheet('<h2 style="margin-top:0">Ask about current guidance</h2><p class="muted">Searches trusted health sources (FDA, NIH, kidney, diabetes and heart societies) and answers with links and dates. Her name is never sent.</p>' +
+  openSheet('<h2 style="margin-top:0">Ask about current guidance</h2><p class="muted">Searches trusted health sources (FDA, NIH, kidney, diabetes and heart societies) and answers with links and dates. Names are never sent.</p>' +
     '<label for="gQ">Question</label><textarea id="gQ" rows="3" placeholder="What potassium foods to limit at stage 4 kidney disease? When is the best time of day to take furosemide?"></textarea>' +
     '<div class="btn-row"><button class="btn" onclick="runGuidance(' + pidArg(pid) + ')">Ask</button><button class="btn ghost" onclick="closeSheet()">Close</button></div><div id="gOut" aria-live="polite"></div>');
 }
@@ -364,9 +364,9 @@ function runGuidance(pid) {
     S.lastGuidance = { q: q, d: d };
     out.innerHTML = '<div class="card"><p>' + esc(d.answer) + ' ' + sourceLinks(d.sources, d.source_list) + '</p>' +
       ((d.key_points || []).length ? '<ul>' + d.key_points.map(function (k) { return '<li>' + esc(k.point) + ' ' + sourceLinks(k.sources, d.source_list) + '</li>'; }).join('') + '</ul>' : '') +
-      ((d.questions_for_care_team || []).length ? '<b>Ask her care team</b><ol class="q-list">' + d.questions_for_care_team.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ol>' : '') +
+      ((d.questions_for_care_team || []).length ? '<b>Ask the care team</b><ol class="q-list">' + d.questions_for_care_team.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ol>' : '') +
       ((d.source_list || []).length ? '<details><summary class="muted">Sources (' + d.source_list.length + ')</summary><ol class="src-list">' + d.source_list.map(function (s) { return '<li><a href="' + esc(s.url) + '" target="_blank" rel="noopener">' + esc(s.title) + '</a>' + (s.age ? ' <span class="muted">' + esc(s.age) + '</span>' : '') + '</li>'; }).join('') + '</ol></details>' : '') +
-      '<p class="muted">' + esc(d.caveat || '') + '</p><div class="btn-row writer-only"><button class="btn sm ghost" onclick="saveGuidance(' + pidArg(pid) + ')">Save to her file</button></div>' + aiWrongLink('guidance') + '</div>';
+      '<p class="muted">' + esc(d.caveat || '') + '</p><div class="btn-row writer-only"><button class="btn sm ghost" onclick="saveGuidance(' + pidArg(pid) + ')">Save to the file</button></div>' + aiWrongLink('guidance') + '</div>';
   }).catch(function (e) { out.innerHTML = '<p class="muted">Could not get an answer: ' + esc(e.message) + '</p>'; });
 }
 function saveGuidance(pid) {
