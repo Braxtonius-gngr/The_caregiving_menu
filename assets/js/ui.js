@@ -114,7 +114,7 @@ function closeSheet() {
 }
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !document.getElementById('sheet').classList.contains('hidden') && !(typeof navZoomOpen === 'function' && navZoomOpen())) dismissSheet(); });
 
-var TITLES = { simple: '', home: 'Today', meds: 'Daily meds', help: 'How to', timing: 'Timing review', patterns: 'Patterns', visit: 'Visit summary', plans: 'Pharmacist questions', phototest: 'Photo reader test', medcheck: 'Compare medicines', handoff: 'Catch me up', ask: 'Ask her file', reports: 'Reports', plan: 'Question sheet',  recipes: 'Recipes', scan: 'Kitchen', pantry: 'Pantry', diary: 'Diary', settings: 'Settings', recipe: 'Recipe', fluids: 'In & Out', trash: 'Deleted', file: 'Patient file', kitchen: 'Kitchen' };
+var TITLES = { simple: '', home: 'Today', meds: 'Daily meds', help: 'How to', timing: 'Timing review', patterns: 'Patterns', visit: 'Visit summary', plans: 'Pharmacist questions', phototest: 'Photo reader test', medcheck: 'Compare medicines', handoff: 'Catch me up', ask: 'Ask the file', reports: 'Reports', plan: 'Question sheet',  recipes: 'Recipes', scan: 'Kitchen', pantry: 'Pantry', diary: 'Diary', settings: 'Settings', recipe: 'Recipe', fluids: 'In & Out', trash: 'Deleted', file: 'Patient file', kitchen: 'Kitchen' };
 var currentScreen = 'home';
 function showScreen(name, arg) {
   if (name !== 'help') S.lastScreen = name;
@@ -1519,7 +1519,7 @@ var PACKS = {
       { kind: 'limit_nutrient', nutrient: 'carbs_g', max_per_serving: 45, severity: 'soft', reason: 'ADA: steady carbs, about 30-45 g per meal' }
     ],
     avoid: ['banana', 'avocado', 'orange', 'orange juice', 'potato', 'tomato', 'tomato sauce', 'beans', 'dried fruit', 'cantaloupe', 'honeydew', 'milk', 'yogurt', 'nuts', 'cheese', 'chocolate', 'salt substitute', 'star fruit', 'cola'],
-    note: 'Starting point from DaVita stage 5 guidelines plus diabetes carb control. Her kidney doctor or renal dietitian sets the real numbers.'
+    note: 'Starting point from DaVita stage 5 guidelines plus diabetes carb control. The kidney doctor or renal dietitian sets the real numbers.'
   }
 };
 function packSummary(pack) {

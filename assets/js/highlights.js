@@ -1,8 +1,8 @@
 /* Highlights from every note (design: product/design/step-note-highlights.md).
  * When a long Update or Visit is saved, the AI pulls out a headline, 3 to 7 tagged highlights and
- * things that belong in her file. They are stored on the note with a fingerprint of its words
+ * things that belong in the file. They are stored on the note with a fingerprint of its words
  * (Logic.noteSig), so an edit redoes them. The note itself is never changed and stays one tap away.
- * Suggestions only open the usual form, filled in: nothing in her file changes without Save.
+ * Suggestions only open the usual form, filled in: nothing in the file changes without Save.
  * Each person can turn highlights of their own notes off (Settings, this phone). */
 
 var HL_SEEN_KEY = 'tcm-hl-seen', HL_OFF_KEY = 'tcm-hl-off';
@@ -32,7 +32,7 @@ function hlScrub(pid, text) {
   var prof = State.profiles.find(function (p) { return p.id === pid; }) || {};
   var reOf = function (names) { var n = names.filter(function (x) { return x && x.length > 2; }).map(function (x) { return x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }); return n.length ? new RegExp('\\b(' + n.join('|') + ')\\b', 'gi') : null; };
   var herRe = reOf([prof.person_name]), famRe = reOf(Object.keys(State.memberNames || {}).map(function (k) { return State.memberNames[k]; }));
-  var s = String(text || ''); if (herRe) s = s.replace(herRe, 'her'); if (famRe) s = s.replace(famRe, 'a family member');
+  var s = String(text || ''); if (herRe) s = s.replace(herRe, 'the person'); if (famRe) s = s.replace(famRe, 'a family member');
   return s;
 }
 
@@ -77,11 +77,11 @@ function hlBox(r, opts) {
   if (open.length) html += '<div class="btn-row writer-only"><button type="button" class="btn sm ghost" onclick="hlQuestions(\'' + r.id + '\')">Add open questions to next visit</button></div>';
   if (opts.full) {
     var todo = (h.suggestions || []).map(function (x, i) { return { x: x, i: i }; }).filter(function (o) { return !(h.done || {})[o.i]; });
-    if (todo.length) html += '<div class="hl-sugg writer-only"><h3>Update her file?</h3>' + todo.map(function (o) {
+    if (todo.length) html += '<div class="hl-sugg writer-only"><h3>Update the file?</h3>' + todo.map(function (o) {
       return '<div class="hl-sugg-item"><b>' + esc((HL_KINDS[o.x.kind] || 'Add') + ': ' + o.x.name + (o.x.detail ? ' (' + o.x.detail + ')' : '') + (o.x.value ? ' ' + o.x.value : '')) + '</b>' +
         (o.x.quote ? '<p class="hl-quote">&ldquo;' + esc(o.x.quote) + '&rdquo;</p>' : '') +
         '<div class="btn-row"><button type="button" class="btn sm" onclick="hlAccept(\'' + r.id + '\',' + o.i + ')">Open the form</button><button type="button" class="btn sm ghost" onclick="hlDismiss(\'' + r.id + '\',' + o.i + ')">Not now</button></div></div>';
-    }).join('') + '<p class="muted">You check and save each one. Nothing in her file changes on its own.</p></div>';
+    }).join('') + '<p class="muted">You check and save each one. Nothing in the file changes on its own.</p></div>';
   }
   html += '<p class="muted hl-ai">' + (stale ? 'The note changed since these were made; they redo when it is saved. ' : '') + 'Drafted by AI from ' + esc(whoName(r.user_id)) + '&rsquo;s note. ' + aiWrongLink('highlights') + '</p>';
   return html + '</div>';
@@ -100,7 +100,7 @@ function hlTodayCard(pid) {
   var list = Logic.newNotes(State.records, pid, me, hlSeen(), new Date(Date.now() - 3 * 864e5).toISOString());
   if (!list.length) return '';
   var r = list[0];
-  return '<div class="card hl-today" role="status"><h3>' + icon('note') + ' New in her file' + (list.length > 1 ? ' <span class="muted">(' + list.length + ')</span>' : '') + '</h3><div class="muted">From ' + esc(whoName(r.user_id)) + ', ' + esc(fmtWhen(r.occurred_at || r.fields.highlights.at, true)) + '</div>' +
+  return '<div class="card hl-today" role="status"><h3>' + icon('note') + ' New in the file' + (list.length > 1 ? ' <span class="muted">(' + list.length + ')</span>' : '') + '</h3><div class="muted">From ' + esc(whoName(r.user_id)) + ', ' + esc(fmtWhen(r.occurred_at || r.fields.highlights.at, true)) + '</div>' +
     hlBox(r, { short: true }) +
     '<div class="btn-row"><button class="btn sm" onclick="hlOpen(\'' + r.id + '\')">Read it</button><button class="btn sm ghost" onclick="hlGotIt(\'' + r.id + '\')">Got it</button></div></div>';
 }
@@ -136,7 +136,7 @@ function hlAccept(id, i) {
     toast('Check it, then Save');
   });
 }
-// "Still open" lines go to her notes as questions for next time, like the Visit summary's questions.
+// "Still open" lines go to the notes as questions for next time, like the Visit summary's questions.
 function hlQuestions(id) {
   var r = (State.records || []).find(function (x) { return x.id === id; }), h = r && (r.fields || {}).highlights, pid = r && r.for_profile_id;
   var qs = ((h && h.items) || []).filter(function (x) { return x.tag === 'open'; }).map(function (x) { return x.text; });
@@ -146,14 +146,14 @@ function hlQuestions(id) {
     if (!cur || cur.deleted) return null;
     if ((cur.notes || '').indexOf(block.split('\n').slice(1).join('\n')) >= 0) return null; // already added
     cur.notes = (cur.notes ? cur.notes + '\n\n' : '') + block; return cur;
-  }).then(function (saved) { toast(saved ? 'Added to her notes' : 'Already in her notes'); return loadAll(); }).then(function () { if (Sync.enabled()) syncNow(); });
+  }).then(function (saved) { toast(saved ? 'Added to the notes' : 'Already in the notes'); return loadAll(); }).then(function () { if (Sync.enabled()) syncNow(); });
 }
 
 // Settings row: each person decides for their own notes, on this phone.
 function hlSettingsCard() {
   var off = hlOff();
   return '<div class="card"><h3>' + icon('note') + ' Highlights from notes</h3>' +
-    '<p class="muted">When you save a long update or visit note, the AI pulls out the important parts for the family and suggests what belongs in her file. Names are left out of what it sees. The whole note is always kept.</p>' +
+    '<p class="muted">When you save a long update or visit note, the AI pulls out the important parts for the family and suggests what belongs in the file. Names are left out of what it sees. The whole note is always kept.</p>' +
     '<label class="check"><input type="checkbox"' + (off ? '' : ' checked') + ' onchange="hlSetOff(!this.checked)"> Make highlights from my notes</label></div>';
 }
 

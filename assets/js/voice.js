@@ -7,10 +7,10 @@ function sayIt(pid) {
   S.say = { pid: pid || null, text: '', listening: false };
   var can = !!(window.SpeechRecognition || window.webkitSpeechRecognition);
   openSheet('<h2 style="margin-top:0">' + icon('mic') + ' Say it</h2>' +
-    '<p>Say what happened, as you would tell family: <i>&ldquo;She drank 8 ounces of water,&rdquo;</i> <i>&ldquo;gave her the morning pills,&rdquo;</i> <i>&ldquo;BP 142 over 80, pulse 70,&rdquo;</i> <i>&ldquo;urine 300, dark yellow.&rdquo;</i> Several things at once is fine.</p>' +
+    '<p>Say what happened, as you would tell family: <i>&ldquo;Drank 8 ounces of water,&rdquo;</i> <i>&ldquo;gave the morning pills,&rdquo;</i> <i>&ldquo;BP 142 over 80, pulse 70,&rdquo;</i> <i>&ldquo;urine 300, dark yellow.&rdquo;</i> Several things at once is fine.</p>' +
     (can ? '<div class="btn-row"><button class="btn" id="sayMic" onclick="sayListen()">' + icon('mic') + ' Tap and talk</button></div>' : '<p class="muted">Tap the microphone on your keyboard to talk, or type.</p>') +
     '<div id="sayLive" class="muted" aria-live="polite"></div>' +
-    '<label for="sayText">What you said (you can fix it)</label><textarea id="sayText" data-autosave rows="3" placeholder="She drank 8 ounces of water at 2"></textarea>' +
+    '<label for="sayText">What you said (you can fix it)</label><textarea id="sayText" data-autosave rows="3" placeholder="Drank 8 ounces of water at 2"></textarea>' +
     '<div class="btn-row"><button class="btn writer-only" onclick="sayRun()">Make entries</button><button class="btn ghost" onclick="closeSheet()">Cancel</button></div>' +
     '<div id="sayOut" aria-live="polite"></div>');
 }
@@ -81,7 +81,7 @@ function sayShow(d) {
   var out = document.getElementById('sayOut'); if (!out) return;
   if (!items.length) { out.innerHTML = '<p class="flag-text">Nothing to log was found in that. ' + esc((d.unclear || []).join(' ')) + '</p>'; return; }
   out.innerHTML = '<h3>Check these, then save</h3>' + items.map(function (it, i) {
-    var problem = it.unsure || (it.type === 'drink' && it.amount == null ? 'How much was not said.' : '') || (it.type === 'dose' && !sayDoseTargets(it, sa.meds).length ? 'Which medicine? None of her saved medicines matched.' : '');
+    var problem = it.unsure || (it.type === 'drink' && it.amount == null ? 'How much was not said.' : '') || (it.type === 'dose' && !sayDoseTargets(it, sa.meds).length ? 'Which medicine? None of the saved medicines matched.' : '');
     return '<label class="check card' + (problem ? ' attention' : '') + '"><input type="checkbox" id="sy' + i + '"' + (problem ? '' : ' checked') + '> ' + sayLine(it, sa.meds) +
       (problem ? '<div class="flag-text">' + esc(problem) + '</div>' : '') + '</label>';
   }).join('') +

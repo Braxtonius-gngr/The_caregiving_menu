@@ -1,5 +1,5 @@
 /* ---------- Record a conversation ----------
- * Records the sound of a visit or a talk at the bedside and keeps it, privately, in her file as an
+ * Records the sound of a visit or a talk at the bedside and keeps it, privately, in the file as an
  * Update with the recording attached. Typing it out comes later (WhoDat). Pieces are saved on this
  * phone every 10 seconds, so if the app or the phone closes mid-visit, what was recorded so far is
  * kept and saved the next time the app opens. */
@@ -26,7 +26,7 @@ function recSheet() {
         ? '<p class="rec-live" aria-live="polite"><span class="rec-dot" aria-hidden="true"></span> Recording <b id="recTime">' + recClock(Date.now() - r.t0) + '</b></p>' +
           '<p class="muted">Keep the app open and the phone face up near whoever is talking. You can close this box; the recording keeps going until you tap Stop and save.</p>' +
           '<div class="btn-row"><button class="btn" onclick="recStop()">' + icon('check') + ' Stop and save</button></div>'
-        : '<p>Records the sound of a visit or a talk with the nurses and doctors, and keeps it in her file. Only your family can play it. Typing it out comes later.</p>' +
+        : '<p>Records the sound of a visit or a talk with the nurses and doctors, and keeps it in the file. Only your family can play it. Typing it out comes later.</p>' +
           '<label class="check"><input type="checkbox" id="recOk"> I told everyone in the room I am recording, and they agreed.</label>' +
           '<p class="muted">Some states require everyone&rsquo;s OK to record a conversation, and hospitals may have their own rules. Say: &ldquo;Is it OK if I record this so my family can hear it?&rdquo;</p>' +
           '<div class="btn-row"><button class="btn" onclick="recStart()">' + icon('mic') + ' Start recording</button><button class="btn ghost" onclick="closeSheet()">Close</button></div>')
@@ -77,11 +77,11 @@ function recFinish(r) {
   recWake(false); clearInterval(S.recTimer);
   (r.saving || Promise.resolve()).then(function () { return recSaveFromBuffer(); }).then(function (rec) {
     S.rec = null; closeSheet();
-    if (rec) { toast('Recording saved in her file'); editRecord(rec.id); }
+    if (rec) { toast('Recording saved in the file'); editRecord(rec.id); }
   }).catch(function (e) { S.rec = null; toast('Saving failed: ' + ((e && e.message) || e) + '. It is still on this phone; it will be saved next time the app opens.'); });
 }
 
-// Turns the saved pieces into one recording, attached to a new Update in her file, then clears the pieces.
+// Turns the saved pieces into one recording, attached to a new Update in the file, then clears the pieces.
 function recSaveFromBuffer() {
   return DB.meta(REC_IDX).then(function (idx) {
     if (!idx || !idx.n) return null;
@@ -107,7 +107,7 @@ function recRecover() {
   if (S.rec && S.rec.state === 'recording') return Promise.resolve();
   return DB.meta(REC_IDX).then(function (idx) {
     if (!idx || !idx.n) return;
-    return recSaveFromBuffer().then(function (rec) { if (rec) toast('A recording that was cut off has been saved in her file'); });
+    return recSaveFromBuffer().then(function (rec) { if (rec) toast('A recording that was cut off has been saved in the file'); });
   }).catch(function () {});
 }
 // Keeps the screen awake while recording, where the phone allows it.

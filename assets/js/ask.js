@@ -1,17 +1,17 @@
-/* Ask her file: questions in plain words ("When did we change her furosemide?", "What is the
+/* Ask the file: questions in plain words ("When did we change her furosemide?", "What is the
  * home health number?", "What did the nurse say last time?"), answered only from what is saved,
  * with numbered sources you can tap to open. Her name and the family's names are not sent;
  * care team names are, since they are often the answer. */
 
-var ASK_SUGGEST = ['What did the nurse say at the last visit?', 'What is the home health office number?', 'Which medicines changed recently?', 'Has she refused any medicines this week?', 'What should we ask at her next appointment?', 'What is her Medicare number?'];
+var ASK_SUGGEST = ['What did the nurse say at the last visit?', 'What is the home health office number?', 'Which medicines changed recently?', 'Were any medicines refused this week?', 'What should we ask at the next appointment?', 'What is the Medicare number?'];
 
 function renderAsk(arg) {
   var pid = (arg && arg.pid) || S.askPid || State.activeProfile || (State.profiles[0] && State.profiles[0].id) || null;
   S.askPid = pid; S.askLog = S.askLog || [];
   var prof = State.profiles.find(function (p) { return p.id === pid; }) || { person_name: '' };
-  return '<div class="card"><h3>' + icon('chat') + ' Ask her file' + (prof.person_name ? ': ' + esc(prof.person_name) : '') + '</h3>' +
-    '<p class="muted">Answers come only from what is saved in the app, with the entries they came from. If it is not in her file, it says so. It does not give medical advice.</p>' +
-    '<textarea id="askQ" data-autosave rows="2" placeholder="Ask anything about her care, medicines, visits, numbers..."></textarea>' +
+  return '<div class="card"><h3>' + icon('chat') + ' Ask the file' + (prof.person_name ? ': ' + esc(prof.person_name) : '') + '</h3>' +
+    '<p class="muted">Answers come only from what is saved in the app, with the entries they came from. If it is not in the file, it says so. It does not give medical advice.</p>' +
+    '<textarea id="askQ" data-autosave rows="2" placeholder="Ask anything about care, medicines, visits, numbers..."></textarea>' +
     '<div class="btn-row"><button class="btn" onclick="askRun()">Ask</button>' + ((window.SpeechRecognition || window.webkitSpeechRecognition) ? '<button class="btn ghost" onclick="askListen()">' + icon('mic') + ' Say it</button>' : '') + '</div>' +
     '<label class="muted" for="askCmp">Compare models (for testing)</label><select id="askCmp" onchange="S.askCmp=this.value"><option value="">Off</option><option value="sonnet"' + (S.askCmp === 'sonnet' ? ' selected' : '') + '>Opus vs Sonnet</option><option value="haiku"' + (S.askCmp === 'haiku' ? ' selected' : '') + '>Opus vs Haiku</option></select>' +
     '<div class="chips">' + ASK_SUGGEST.map(function (q) { return '<button class="chip" onclick="document.getElementById(\'askQ\').value=this.textContent;askRun()">' + esc(q) + '</button>'; }).join('') + '</div></div>' +
@@ -33,7 +33,7 @@ function askFacts(pid) {
   var prof = State.profiles.find(function (p) { return p.id === pid; }) || {};
   var reOf = function (names) { var n = names.filter(function (x) { return x && x.length > 2; }).map(function (x) { return x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }); return n.length ? new RegExp('\\b(' + n.join('|') + ')\\b', 'gi') : null; };
   var herRe = reOf([prof.person_name]), famRe = reOf(Object.keys(State.memberNames || {}).map(function (k) { return State.memberNames[k]; }));
-  var scrub = function (s) { s = String(s || ''); if (herRe) s = s.replace(herRe, 'her'); if (famRe) s = s.replace(famRe, 'a family member'); return s; };
+  var scrub = function (s) { s = String(s || ''); if (herRe) s = s.replace(herRe, 'the person'); if (famRe) s = s.replace(famRe, 'a family member'); return s; };
   var recs = (State.records || []).filter(function (r) { return !r.deleted && (r.for_profile_id || null) === (pid || null); });
   var byNew = function (a, b) { return (a.occurred_at || a.updated_at || '') < (b.occurred_at || b.updated_at || '') ? 1 : -1; };
   var f = function (r, keys) { var fl = r.fields || {}; return keys.map(function (k) { return fl[k[0]] ? k[1] + ': ' + (typeof fl[k[0]] === 'object' ? JSON.stringify(fl[k[0]]) : fl[k[0]]) : ''; }).filter(Boolean).join('; '); };
@@ -66,8 +66,8 @@ function askRun() {
   if (q.length < 3) return toast('Type or say a question first');
   if (!Sync.enabled()) return toast('Turn on sync in Settings to ask questions');
   var facts = askFacts(pid), out = document.getElementById('askOut');
-  if (!facts.length) return toast('Her file is empty so far');
-  if (out) out.innerHTML = '<div class="card"><p><b>' + esc(q) + '</b></p><p class="muted">Looking through her file...</p></div>';
+  if (!facts.length) return toast('The file is empty so far');
+  if (out) out.innerHTML = '<div class="card"><p><b>' + esc(q) + '</b></p><p class="muted">Looking through the file...</p></div>';
   var lines = facts.map(function (x, i) { return '[' + (i + 1) + '] ' + x.text; }).join('\n').slice(0, 90000);
   var cmp = S.askCmp, payload = { question: q.slice(0, 500), facts: lines, today: careToday() };
   var call = function (model) { return Sync.brain('ask_file', Object.assign({ try_model: model }, payload)); };
@@ -82,8 +82,8 @@ function askCard(x) {
   var d = x.d || {}, srcs = (d.sources || []).filter(function (n) { return x.facts[n - 1]; });
   return '<div class="card' + (d.found === false ? '' : ' ok-note') + '">' + (x.label ? '<p class="muted"><b>' + esc(x.label) + '</b>' + (d._cost_cents != null ? ' &middot; ' + (d._cost_cents / 100).toLocaleString(undefined, { style: 'currency', currency: 'USD', minimumFractionDigits: 3 }) : '') + '</p>' : '') + '<p><b>' + esc(x.q) + '</b> <span class="muted">' + esc(localTime(x.at)) + '</span></p>' +
     '<p class="prewrap">' + esc(d.answer || '') + '</p>' +
-    (d.found === false ? '<p class="muted">Not found in her file. Add it once you know (Snap it, Say it or a form), and it can be found next time.</p>' : '') +
-    (d.ask_care_team && d.ask_care_team.length ? '<p><b>Ask her care team:</b></p><ul>' + d.ask_care_team.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>' : '') +
+    (d.found === false ? '<p class="muted">Not found in the file. Add it once you know (Snap it, Say it or a form), and it can be found next time.</p>' : '') +
+    (d.ask_care_team && d.ask_care_team.length ? '<p><b>Ask the care team:</b></p><ul>' + d.ask_care_team.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>' : '') +
     (srcs.length ? '<p class="muted">From:</p><ul class="ask-src">' + srcs.map(function (n) {
       var fct = x.facts[n - 1];
       return '<li>' + (fct.open ? '<a href="#" onclick="event.preventDefault();editRecord(\'' + fct.open + '\')">' + esc(fct.text.slice(0, 140)) + (fct.text.length > 140 ? '…' : '') + '</a>' : '<span class="muted">' + esc(fct.text.slice(0, 160)) + (fct.text.length > 160 ? '…' : '') + '</span>') + '</li>';

@@ -128,7 +128,7 @@ function toggleShop(id) {
 
 /* ---------- auth box in Settings ---------- */
 // Settings: the family's AI balance this month (a meter, no prices) and who used what.
-var AI_FEATURE = { read_photo: 'Snap it', fill_form: 'Fill from a photo', read_vitals: 'Snap it', quick_log: 'Say it', scribe: 'Scribe', ask_file: 'Ask her file', handoff: 'Catch me up', highlights: 'Note highlights',
+var AI_FEATURE = { read_photo: 'Snap it', fill_form: 'Fill from a photo', read_vitals: 'Snap it', quick_log: 'Say it', scribe: 'Scribe', ask_file: 'Ask the file', handoff: 'Catch me up', highlights: 'Note highlights',
   estimate_plate: 'Meal estimates', parse_recipe: 'Kitchen', parse_receipt: 'Kitchen', pantry_photo: 'Kitchen', variations: 'Kitchen', diet_swaps: 'Kitchen', canonicalize: 'Kitchen', meal_ideas: 'Kitchen',
   appointment_summary: 'Visit summary', label_plain: 'Medicine label in plain words', schedule_draft: 'Medicine timing', timing_questions: 'Pharmacist questions', guidance: 'Current guidance' };
 function renderAiUse() {
@@ -402,7 +402,7 @@ function loadRenalRecipes() {
     var c = Promise.resolve();
     RENAL_RECIPES.forEach(function (r) {
       if (State.recipes.some(function (x) { return x.title === r.title; })) return;
-      var rec = { title: r.title, servings: r.servings, cuisine: 'American', meal_type: r.meal_type, prep_min: r.prep_min, cook_min: r.cook_min, notes: 'Renal-friendly remix starter recipe. Low potassium and phosphorus, no added salt, steady carbs. Check with her doctor or renal dietitian.', steps: r.steps, source_type: 'manual', times_cooked: 0 };
+      var rec = { title: r.title, servings: r.servings, cuisine: 'American', meal_type: r.meal_type, prep_min: r.prep_min, cook_min: r.cook_min, notes: 'Renal-friendly remix starter recipe. Low potassium and phosphorus, no added salt, steady carbs. Check with the doctor or renal dietitian.', steps: r.steps, source_type: 'manual', times_cooked: 0 };
       c = c.then(function () { return saveRecipeWithLines(rec, r.lines.split('\n').map(Units.parseLine)); });
     });
     return c;

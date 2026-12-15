@@ -37,10 +37,10 @@ function scribeSheet() {
       '<li>Say who is visiting and why at the start: &ldquo;Home health nurse, weekly check.&rdquo;</li>' +
       '<li>Ask them to say numbers out loud: blood pressure, weight, doses, dates.</li>' +
       '<li>Spell or repeat medicine names; speech-to-text often mishears them.</li>' +
-      '<li>Talk to the scribe directly to give it instructions: &ldquo;Scribe, note that she skipped lunch&rdquo; or &ldquo;remind me to call the pharmacy.&rdquo;</li>' +
+      '<li>Talk to the scribe directly to give it instructions: &ldquo;Scribe, note that lunch was skipped&rdquo; or &ldquo;remind me to call the pharmacy.&rdquo;</li>' +
       '<li>Before you finish, read the notes and fix anything that looks wrong.</li></ul></details>' +
     '<label for="scribeFocus">Anything to focus on or leave out? (optional)</label>' +
-    '<input id="scribeFocus" data-autosave value="' + esc(sc.focus || '') + '" oninput="scribeSave()" placeholder="e.g. Focus on her swelling and the new water pill. Skip the insurance talk.">' +
+    '<input id="scribeFocus" data-autosave value="' + esc(sc.focus || '') + '" oninput="scribeSave()" placeholder="e.g. Focus on the swelling and the new water pill. Skip the insurance talk.">' +
     '<label for="scribeText">What happened (you can edit this)</label>' +
     '<textarea id="scribeText" data-autosave rows="10" oninput="scribeSave()" placeholder="e.g. Nurse Pat came at 2. BP 142/80, lungs clear, ankles a little swollen. Stop the furosemide on Sundays, keep the rest. Lab draw next Tuesday. Call if weight up 3 lb in 2 days.">' + esc(sc.text || '') + '</textarea>' +
     '<div class="btn-row"><button class="btn writer-only" onclick="scribeRun()">Pull out the important parts</button><button class="btn ghost" onclick="closeSheet()">Close</button>' +

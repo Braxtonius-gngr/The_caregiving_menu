@@ -63,6 +63,7 @@ Conventions for anyone (human or agent) changing this repo.
 | `tests/sql` | Migrations, family roles and privacy rules in an in-memory Postgres. |
 | `legal` | Privacy, terms and health-data notices. |
 | `docs/design.md` | What the app does and why. |
+| `docs/decisions.md` | Public summary of the design decisions that code comments point to (P-020 and the rest). |
 
 ## Rules of thumb
 

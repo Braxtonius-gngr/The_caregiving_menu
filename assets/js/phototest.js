@@ -1,7 +1,7 @@
 /* Photo reader test (Settings -> Photo reader test). Before the family relies on Snap it for
  * medicines and blood pressure, run real photos you know the answers to and see how often it
  * reads them right, asks for a retake, or gets something wrong. Photos stay on this device;
- * nothing is saved to her file. Each photo is one Snap it read (two AI calls). */
+ * nothing is saved to the file. Each photo is one Snap it read (two AI calls). */
 
 var PT = { cases: [], running: false, compare: '' };
 var PT_MODELS = { opus: 'Opus (top)', sonnet: 'Sonnet (cheaper)', haiku: 'Haiku (cheapest)' };
@@ -11,7 +11,7 @@ function renderPhotoTest() {
   var count = function (v) { return done.filter(function (c) { return c.verdict === v; }).length; };
   return '<div class="card"><h3>Photo reader test</h3>' +
     '<p>Add photos you already know the right answer to: cuff and meter screens, the scale, pill bottles, a lab report, a care team sheet. Include a few bad ones on purpose (glare, blurry, cut off).</p>' +
-    '<p class="muted">For each photo, type the right answer in plain words, e.g. <i>138/72 pulse 64</i>, <i>furosemide 40 mg</i>, <i>weight 151.2</i>. For a photo that is too bad to read, type <b>retake</b>. Photos stay on this phone and nothing is added to her file.</p>' +
+    '<p class="muted">For each photo, type the right answer in plain words, e.g. <i>138/72 pulse 64</i>, <i>furosemide 40 mg</i>, <i>weight 151.2</i>. For a photo that is too bad to read, type <b>retake</b>. Photos stay on this phone and nothing is added to the file.</p>' +
     '<div class="btn-row"><button class="btn" onclick="document.getElementById(\'ptAdd\').click()">' + icon('camera') + ' Add photos</button>' +
     (PT.cases.length ? '<button class="btn" ' + (PT.running ? 'disabled ' : '') + 'onclick="runPhotoTest()">' + (PT.running ? 'Running...' : 'Run the test') + '</button><button class="btn ghost" onclick="copyPhotoTest()">Copy results</button><button class="btn ghost" onclick="PT.cases=[];refresh()">Clear</button>' : '') + '</div>' +
     '<label for="ptCmp">Compare with a cheaper model</label><select id="ptCmp" onchange="PT.compare=this.value"><option value="">No, just the current model</option><option value="sonnet"' + (PT.compare === 'sonnet' ? ' selected' : '') + '>Sonnet (about half the cost)</option><option value="haiku"' + (PT.compare === 'haiku' ? ' selected' : '') + '>Haiku (much cheaper)</option></select>' +

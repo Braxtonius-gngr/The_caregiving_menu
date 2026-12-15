@@ -11,7 +11,7 @@ var SNAP_KINDS = {
   lab: 'a lab report',
   visit: 'an appointment card or reminder',
   contact: 'a care team list, business card or emergency plan',
-  medlist: 'a list of her medicines',
+  medlist: 'a medicine list',
   exercise: 'a therapy home exercise sheet'
 };
 var SNAP_MAX_TRIES = 3;
@@ -368,7 +368,7 @@ function snapMergeBottle(d, ex, g) {
   var row = function (label, a, b, bad) { return '<tr' + (bad ? ' class="flag-text"' : '') + '><th>' + label + '</th><td>' + esc(a || '—') + '</td><td>' + esc(b || '—') + '</td></tr>'; };
   S.snapMerge = { d: d, id: ex.id, g: g, clash: clash ? 'Strength differs: saved ' + savedStr + ', bottle ' + bottleStr + '. Check with the pharmacist which is right.' : null };
   openSheet(art('merge', 'small') + '<h2 style="margin-top:0">' + icon('pill') + ' Same medicine as one already saved?</h2>' +
-    '<p>This bottle looks like <b>' + esc(ex.title) + '</b>, already in her medicines' + (fl.instructions && /medicine list/.test(fl.instructions) ? ' (from the medicine list)' : '') + '.</p>' +
+    '<p>This bottle looks like <b>' + esc(ex.title) + '</b>, already in the medicines' + (fl.instructions && /medicine list/.test(fl.instructions) ? ' (from the medicine list)' : '') + '.</p>' +
     (clash ? '<div class="card attention"><p><b>' + icon('alert') + ' ' + esc(S.snapMerge.clash) + '</b></p></div>' : '') +
     '<table class="cmp"><tr><th></th><th>Saved</th><th>Bottle</th></tr>' +
     row('Strength', savedStr || '', m.strength || '', clash) +
@@ -415,7 +415,7 @@ function snapMeds(d) {
   if (!rows.length) return snapResult({ decision: 'retake', retake_reason: 'No medicine lines could be read.', retake_tip: 'Lay the list flat in good light and fill the frame with it.', summary: d.summary });
   S.snapMeds = rows; S.snapListSource = d.list_source || 'handwritten list'; S.snapMedInfo = rows.map(function (m) { var ex = snapFindMed(pid, m.name, null); return { match: ex ? ex.id : null, g: null, found: null }; });
   openSheet(art('correct', 'small') + '<h2 style="margin-top:0">' + icon('pill') + ' Medicine list from the photo</h2>' +
-    '<p class="muted">' + esc(d.summary || '') + ' Each name is checked against the FDA list. Ticked lines become her medicines, or are added to the one already saved; you then set when each is given.</p>' +
+    '<p class="muted">' + esc(d.summary || '') + ' Each name is checked against the FDA list. Ticked lines become medicines, or are added to the one already saved; you then set when each is given.</p>' +
     scrollList(rows.map(function (m, i) {
       var unsure = m.is_medicine !== 'yes';
       return '<div class="card' + (unsure ? ' attention' : '') + '"><label class="check"><input type="checkbox" id="sm' + i + '"' + (unsure ? '' : ' checked') + '> <b>Add</b></label>' +
