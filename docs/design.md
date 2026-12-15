@@ -270,7 +270,6 @@ Inferred from the welcome screen, the tab order and the last several migrations,
 Proposed next steps, for you to confirm or cut:
 
 1. Transcription for recorded visits.
-2. Switch the AI prompts to neutral words too, so AI answers match the screens.
 
 ---
 
@@ -289,4 +288,4 @@ All four were settled on 2026-12-15:
 - **Name:** "The Caregiving Menu" stays, unless a clearly better name comes up.
 - **Design decisions:** a public summary now lives in [decisions.md](decisions.md), with each decision ID that code comments point to.
 - **Google sign-in:** the README's "Turning on the cloud" section now walks through it step by step.
-- **How screens refer to the person cared for:** neutral words. Screens say "Ask the file", "Medicines" and "Usual day" instead of "her". AI prompts still say "her" for now, so AI answers may too.
+- **How screens refer to the person cared for:** neutral words. Screens say "Ask the file", "Medicines" and "Usual day" instead of "her". The AI prompts use neutral words too, and the AI is told to write about the person that way.

@@ -34,4 +34,4 @@ Recorded on 2026-12-15, from the open questions in [design.md](design.md).
 - **The name stays.** "The Caregiving Menu" keeps its name now that the menu is one part of the app, unless a clearly better name comes up.
 - **Decision notes get a public summary.** This page.
 - **Google sign-in setup is written out step by step** in the README under "Turning on the cloud".
-- **Screens use neutral words for the person being cared for**, such as "Ask the file" and "Medicines" instead of "Ask her file" and "Her medicines".
+- **Screens use neutral words for the person being cared for**, such as "Ask the file" and "Medicines" instead of "Ask her file" and "Her medicines". The AI prompts follow the same rule, so AI answers match the screens.

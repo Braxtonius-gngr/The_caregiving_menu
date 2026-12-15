@@ -32,7 +32,7 @@ function hlScrub(pid, text) {
   var prof = State.profiles.find(function (p) { return p.id === pid; }) || {};
   var reOf = function (names) { var n = names.filter(function (x) { return x && x.length > 2; }).map(function (x) { return x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }); return n.length ? new RegExp('\\b(' + n.join('|') + ')\\b', 'gi') : null; };
   var herRe = reOf([prof.person_name]), famRe = reOf(Object.keys(State.memberNames || {}).map(function (k) { return State.memberNames[k]; }));
-  var s = String(text || ''); if (herRe) s = s.replace(herRe, 'her'); if (famRe) s = s.replace(famRe, 'a family member');
+  var s = String(text || ''); if (herRe) s = s.replace(herRe, 'the person'); if (famRe) s = s.replace(famRe, 'a family member');
   return s;
 }
 

@@ -33,7 +33,7 @@ function askFacts(pid) {
   var prof = State.profiles.find(function (p) { return p.id === pid; }) || {};
   var reOf = function (names) { var n = names.filter(function (x) { return x && x.length > 2; }).map(function (x) { return x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }); return n.length ? new RegExp('\\b(' + n.join('|') + ')\\b', 'gi') : null; };
   var herRe = reOf([prof.person_name]), famRe = reOf(Object.keys(State.memberNames || {}).map(function (k) { return State.memberNames[k]; }));
-  var scrub = function (s) { s = String(s || ''); if (herRe) s = s.replace(herRe, 'her'); if (famRe) s = s.replace(famRe, 'a family member'); return s; };
+  var scrub = function (s) { s = String(s || ''); if (herRe) s = s.replace(herRe, 'the person'); if (famRe) s = s.replace(famRe, 'a family member'); return s; };
   var recs = (State.records || []).filter(function (r) { return !r.deleted && (r.for_profile_id || null) === (pid || null); });
   var byNew = function (a, b) { return (a.occurred_at || a.updated_at || '') < (b.occurred_at || b.updated_at || '') ? 1 : -1; };
   var f = function (r, keys) { var fl = r.fields || {}; return keys.map(function (k) { return fl[k[0]] ? k[1] + ': ' + (typeof fl[k[0]] === 'object' ? JSON.stringify(fl[k[0]]) : fl[k[0]]) : ''; }).filter(Boolean).join('; '); };

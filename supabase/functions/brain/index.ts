@@ -22,7 +22,7 @@ const PRICES: Record<string, { in: number; out: number; cacheRead: number; cache
 const WEB_SEARCH_CENTS = 1; // $10 per 1,000 searches
 type Use = { model: string; input: number; cacheRead: number; cacheWrite: number; output: number; searches: number };
 const meter = new AsyncLocalStorage<Use[]>();
-// Model comparison (Photo reader test, Ask her file): a request may ask for one of these instead of the default.
+// Model comparison (Photo reader test, Ask the file): a request may ask for one of these instead of the default.
 const TRY_MODELS: Record<string, string> = { opus: "claude-opus-5-5", sonnet: "claude-sonnet-5-5", haiku: "claude-haiku-5-5" };
 const modelCtx = new AsyncLocalStorage<string>();
 function currentModel() { return modelCtx.getStore() ?? MODEL; }
@@ -206,21 +206,22 @@ const mealIdeasSchema = {
         required: ["name", "why", "uses", "fluid_oz", "sodium_mg"],
         properties: {
           name: str,
-          why: { type: "string", description: "One sentence on why it fits her rules and today's numbers" },
+          why: { type: "string", description: "One sentence on why it fits their rules and today's numbers" },
           uses: strList("Pantry items it uses"),
           fluid_oz: num,
           sodium_mg: num,
         },
       },
     },
-    caveat: { type: "string", description: "One sentence: ideas to check against her diet plan" },
+    caveat: { type: "string", description: "One sentence: ideas to check against the diet plan" },
   },
 };
 
 const SYSTEM = `You help a family caregiver run their kitchen: recipes, pantry, and a food diary, including for an older relative whose diet may need adjusting.
 Return only what the schema asks for. Use generic, lowercase, singular ingredient names ("yellow onion", not "Vidalia Onions 3lb").
 Nutrition numbers are estimates for decision support; be realistic, not precise-sounding.
-Never present medical advice as fact. Diet suggestions are options to discuss with the person's doctor or dietitian.`;
+Never present medical advice as fact. Diet suggestions are options to discuss with the person's doctor or dietitian.
+Refer to the person being cared for in neutral words ("the person", "they", "their"), never "he", "she", "him" or "her", except when quoting the family's own words.`;
 
 // A drug label rewritten in plain words: only what the label says, short points, most important first.
 const labelPlainSchema = {
@@ -290,14 +291,14 @@ const timingQSchema = {
         type: "object", additionalProperties: false,
         required: ["text", "why", "med_ref", "sources"],
         properties: {
-          text: { type: "string", description: "One question the family can read out to the pharmacist, e.g. 'Is it OK that her amlodipine is given at breakfast?' or 'Does her gabapentin need to be spaced from her antacid?'. A question, never an instruction, never a proposed time" },
-          why: { type: "string", description: "Facts only: what the label or sources say and how her day compares. Never what to do, avoid or prefer" },
+          text: { type: "string", description: "One question the family can read out to the pharmacist, e.g. 'Is it OK that the amlodipine is given at breakfast?' or 'Does the gabapentin need to be spaced from the antacid?'. A question, never an instruction, never a proposed time" },
+          why: { type: "string", description: "Facts only: what the label or sources say and how their day compares. Never what to do, avoid or prefer" },
           med_ref: { type: "string", description: "The medicine's ref from the input (e.g. m1), or empty when it is about several or none" },
           sources: { type: "array", items: { type: "integer" }, description: "Numbers of the sources used, from the numbered list" },
         },
       },
     },
-    caveat: { type: "string", description: "One sentence: these are questions to ask, and only her pharmacist or doctor decides" },
+    caveat: { type: "string", description: "One sentence: these are questions to ask, and only the pharmacist or doctor decides" },
   },
 };
 const vitalsSchema = {
@@ -432,7 +433,7 @@ const quickItem = {
     med_ref: { type: "string", description: "For a dose: the ref of the one medicine named, or 'all' for every medicine of a time of day (the morning pills); empty if none matches" },
     slot: { type: "string", enum: ["morning", "noon", "evening", "bedtime", "prn", ""] },
     status: { type: "string", enum: ["given", "skipped", "refused", ""] },
-    note: { type: "string", description: "Anything else said about this entry (why refused, where, how she seemed); for type note, the whole note" },
+    note: { type: "string", description: "Anything else said about this entry (why refused, where, how they seemed); for type note, the whole note" },
     time: { type: "string", description: "HH:MM 24-hour if a time was said (at 2 = 14:00 if that fits the day so far), else empty" },
     unsure: { type: "string", description: "If any part was unclear or guessed (a number, which medicine), say what; else empty" },
   },
@@ -447,7 +448,7 @@ const askSchema = {
     answer: { type: "string", description: "A short plain answer (1-5 sentences, or a short list), with dates. If the facts do not answer it, say what is missing" },
     found: { type: "boolean", description: "False if the facts do not contain the answer" },
     sources: { type: "array", items: { type: "integer" }, description: "Numbers of every fact the answer relies on" },
-    ask_care_team: strList("If the question needs a clinician's judgement (should she, is it safe, what does it mean), 1-3 questions to ask her care team; else empty"),
+    ask_care_team: strList("If the question needs a clinician's judgement (should they, is it safe, what does it mean), 1-3 questions to ask the care team; else empty"),
   },
 };
 const handoffSchema = {
@@ -468,7 +469,7 @@ const highlightsSchema = {
         tag: { type: "string", enum: ["plan", "medicine", "numbers", "open", "next"], description: "plan: decided or going to happen; medicine: started, stopped or changed; numbers: readings and lab values; open: asked but not answered; next: the next step and when" },
         text: { type: "string", description: "One short sentence, under 20 words, numbers and names exactly as written" },
       } } },
-    suggestions: { type: "array", description: "Things the note says that belong in her file. Empty if none", items: {
+    suggestions: { type: "array", description: "Things the note says that belong in the file. Empty if none", items: {
       type: "object", additionalProperties: false, required: ["kind", "name", "detail", "date", "value", "quote"],
       properties: {
         kind: { type: "string", enum: ["medication", "stay", "lab", "appointment", "contact", "condition"] },
@@ -503,7 +504,7 @@ const guidanceSchema = {
     answer: { type: "string", description: "Plain-language answer, 3-6 sentences, as currently recommended" },
     key_points: { type: "array", items: { type: "object", additionalProperties: false, required: ["point", "sources"], properties: { point: str, sources: { type: "array", items: { type: "integer" } } } } },
     sources: { type: "array", items: { type: "integer" }, description: "All source numbers relied on" },
-    questions_for_care_team: strList("2-5 questions to ask her doctors"),
+    questions_for_care_team: strList("2-5 questions to ask the doctors"),
     caveat: str,
   },
 };
@@ -653,9 +654,9 @@ async function handle(mode: Mode, body: Record<string, any>) {
       return await ask(summarySchema, [{ type: "text", text: (care
         ? `A family caregiver is getting ready for an appointment. Below is a summary of what the family logged at home: readings that went past numbers the care team gave, weight, readings, medicine doses given or missed, stays elsewhere, and patterns. Draft a short brief to bring.
 Rules:
-- Use only the data given. Do not diagnose, do not say what a number means for her health, and do not recommend treatment or changes to medicines.
+- Use only the data given. Do not diagnose, do not say what a number means for their health, and do not recommend treatment or changes to medicines.
 - Put the most important things first: readings past the care team's numbers, weight going up, missed doses.
-- questions_for_clinician: 3 to 6 specific questions in plain words, each tied to something in the data ("Her weight went up 2.4 lb over 3 mornings; what should we do if that happens again?").
+- questions_for_clinician: 3 to 6 specific questions in plain words, each tied to something in the data ("The weight went up 2.4 lb over 3 mornings; what should we do if that happens again?").
 - watch_items: the facts from the data worth pointing out, short.
 - patterns: 2 to 4 short observations grounded in the numbers given.
 - foods_that_fit: return an empty list.
@@ -665,7 +666,7 @@ Rules:
     }
     case "label_plain": {
       // body.label: official FDA label sections (public text) for one medicine; body.name; body.bottle:
-      // the directions printed on her bottle, if any. No personal data.
+      // the directions printed on the bottle, if any. No personal data.
       const lab = JSON.stringify(body.label ?? {}).slice(0, 24000);
       return await ask(labelPlainSchema, [{ type: "text", text: `Rewrite this official FDA drug label for a family member caring for an older relative at home. They read it on a phone and are tired.
 Rules:
@@ -675,7 +676,7 @@ Rules:
 - watch_for: the signs the label says to stop taking it or call a doctor about.
 - boxed: the boxed warning in one or two plain sentences, or empty.
 - what_for: one sentence, what the label says it treats.
-- bottle_first: one short sentence reminding that the directions from her doctor or pharmacy (on the bottle) come first when they differ from the label's general directions. If the bottle directions are given and the label's general dosing differs (for example the label gives pain-relief dosing for a medicine prescribed once a day), say so plainly without judging which is right.
+- bottle_first: one short sentence reminding that the directions from the doctor or pharmacy (on the bottle) come first when they differ from the label's general directions. If the bottle directions are given and the label's general dosing differs (for example the label gives pain-relief dosing for a medicine prescribed once a day), say so plainly without judging which is right.
 Medicine: ${String(body.name ?? "").slice(0, 120)}
 Bottle directions: ${String(body.bottle ?? "none given").slice(0, 400)}
 Label sections:
@@ -693,14 +694,14 @@ On hand: ${(body.pantry ?? []).join(", ")}` }], "low");
       // meals, wake/bed times, conditions, kidney labs, patterns, the app's own timing questions. No names.
       const ctx = JSON.stringify(body.context ?? {}).slice(0, 40000);
       const found = await research(`Find current guidance on WHEN to take each of these medicines (time of day, with or without food, spacing from other medicines or binders, bedtime vs morning) for an older adult with: ${(body.context?.conditions ?? []).join(", ") || "chronic illness"}. Note anything about kidney disease. Medicines: ${(body.context?.meds ?? []).map((m: { name: string }) => m.name).join(", ")}.`);
-      const out = await ask(timingQSchema, [{ type: "text", text: `A family caregiver is preparing for a visit with her pharmacist. Write the QUESTIONS worth asking about the timing of her medicines: time of day, food, spacing from other medicines, and how her real day (wake, meals, bed, actual dose times) fits the labels.
+      const out = await ask(timingQSchema, [{ type: "text", text: `A family caregiver is preparing for a visit with the pharmacist. Write the QUESTIONS worth asking about the timing of the person's medicines: time of day, food, spacing from other medicines, and how their real day (wake, meals, bed, actual dose times) fits the labels.
 Rules:
 - Only questions. Never propose a time, a slot, a dose or a change; never write "should", "recommend" or "best"; never tell the family what to do. The pharmacist or doctor decides.
-- 3 to 8 questions, most useful first. Skip anything already covered by timing_questions in her data unless the sources add something.
-- Each question gets a short "why" that states facts only: what the label or the numbered sources say, and how her day and real dose times compare. Never say what to do, avoid, prefer or aim for. Cite the source numbers it relies on. If nothing supports a question, leave it out.
+- 3 to 8 questions, most useful first. Skip anything already covered by timing_questions in the data unless the sources add something.
+- Each question gets a short "why" that states facts only: what the label or the numbered sources say, and how their day and real dose times compare. Never say what to do, avoid, prefer or aim for. Cite the source numbers it relies on. If nothing supports a question, leave it out.
 - Never ask about stopping a medicine or changing a dose.
 
-Her data:
+The person's data:
 ${ctx}
 
 Research notes:
@@ -737,24 +738,24 @@ Today is ${new Date().toISOString().slice(0, 10)}.`;
       const meds = (body.meds ?? []).slice(0, 60).map((m: unknown) => String(m).slice(0, 80)).join(", ");
       const focus = String(body.focus ?? "").slice(0, 1500).trim();
       return await ask(scribeSchema, [{ type: "text", text: `You are a careful medical scribe for a family caring for an elderly relative at home. Below are notes about a care visit (home health nurse, doctor, therapist, hospice, pharmacist): either typed by the family or an automatic speech-to-text transcript of the whole visit, with no speaker labels and possible mishearings.
-This is care talk. Pull out what matters for her care, in short plain lines a tired family member can act on: findings and readings, what the clinician said to do or watch for, when to call them, changes to medicines, diet, fluids, activity, wound care or equipment, tests and referrals, the next visit. Leave out small talk, greetings and chatter about other things.
+This is care talk. Pull out what matters for their care, in short plain lines a tired family member can act on: findings and readings, what the clinician said to do or watch for, when to call them, changes to medicines, diet, fluids, activity, wound care or equipment, tests and referrals, the next visit. Leave out small talk, greetings and chatter about other things.
 The family's own instructions to you come first and override the defaults below, as long as they do not ask you to invent anything.
 - Sentences in the notes that speak to you directly ("scribe, note that...", "make a note...", "remind me to...", "put down that...", "don't include...") are the family's instructions or to-dos, not things the clinician said. Follow them.${focus ? `
 The family's instructions: ${focus}` : ""}
 - Use only what the notes say. Never add advice, diagnoses or doses that were not said.
 - Keep numbers (blood pressure, weight, doses, dates) exactly as said. If a number or drug name may have been misheard, still record it as heard and add it to double_check.
-- Speech-to-text often garbles drug names; compare with her current medicines and say in double_check if a heard name probably means one of them.
+- Speech-to-text often garbles drug names; compare with the current medicines and say in double_check if a heard name probably means one of them.
 - Medicine changes go in meds_changed, never only in changed.
 - Relative dates ("next Tuesday") become real dates using today; if unsure, keep the words and add to double_check.
 - Fields with nothing in the notes are null.
 Today is ${String(body.today ?? new Date().toISOString().slice(0, 10)).slice(0, 10)}. Notes started ${String(body.started ?? "").slice(0, 25)} (UTC).
-Her current medicines: ${meds || "none listed"}.
+The person's current medicines: ${meds || "none listed"}.
 
 Notes:
 ${text}` }], "medium");
     }
     case "quick_log": {
-      // body.text: what a caregiver said or typed; body.meds: [{ref, name, slots}] (her medicines, no person names).
+      // body.text: what a caregiver said or typed; body.meds: [{ref, name, slots}] (the person's medicines, no person names).
       const text = String(body.text ?? "").slice(0, 2000);
       if (text.trim().length < 3) throw new Error("Nothing was said.");
       const meds = (body.meds ?? []).slice(0, 60).map((m: Record<string, unknown>) => `${String(m.ref).slice(0, 6)}: ${String(m.name).slice(0, 80)} (${String(m.slots ?? "").slice(0, 60) || "no set time"})`).join("\n");
@@ -762,24 +763,24 @@ ${text}` }], "medium");
 - One item per thing that happened: a drink, food eaten, urine or other output, a reading (blood pressure, sugar, oxygen, temperature), a weight, a medicine given/skipped/refused, or a note.
 - Use only what was said. Never invent an amount, number, colour or time. If a number may have been misheard, still record it and say so in unsure.
 - "142 over 80" is blood pressure 142/80. "Pee", "went to the bathroom" with an amount is urine output.
-- Medicines: match to her list below by name (brand or generic). "The morning pills" = med_ref all with slot morning. If no medicine matches, leave med_ref empty and say which in unsure.
-- A sentence that is not an entry (how she slept, her mood) is a note.
+- Medicines: match to the list below by name (brand or generic). "The morning pills" = med_ref all with slot morning. If no medicine matches, leave med_ref empty and say which in unsure.
+- A sentence that is not an entry (how they slept, their mood) is a note.
 Time now: ${String(body.now ?? "").slice(0, 5)}.
-Her medicines:
+The person's medicines:
 ${meds || "(none saved)"}
 
 What was said:
 ${text}` }], "low");
     }
     case "ask_file": {
-      // body.facts: numbered lines built by the app from saved entries (her and family names replaced).
+      // body.facts: numbered lines built by the app from saved entries (the person's and family names replaced).
       const q = String(body.question ?? "").slice(0, 500), facts = String(body.facts ?? "").slice(0, 90000);
       if (!q.trim() || !facts.trim()) throw new Error("Nothing to look through.");
       return await ask(askSchema, [{ type: "text", text: `A family caregiver is asking about the elderly relative they care for. Answer ONLY from the numbered facts below, which are everything saved in the family's app.
 - Never use outside knowledge to fill gaps, never guess, and never invent dates, numbers or names. If the facts do not answer it, set found false and say plainly what is not in the file.
 - Cite every fact you use in sources. Prefer the newest fact when they differ, and say when sources disagree (e.g. list says 20 mg, bottle says 40 mg).
-- Do not give medical advice or tell them to change treatment. For questions that need a clinician, give what the file says and put the questions for her care team in ask_care_team.
-- "Her" is the relative; "a family member" is one of the caregivers.
+- Do not give medical advice or tell them to change treatment. For questions that need a clinician, give what the file says and put the questions for the care team in ask_care_team.
+- "The person" is the relative being cared for; "a family member" is one of the caregivers.
 Today is ${String(body.today ?? "").slice(0, 10)}.
 
 Question: ${q}
@@ -800,21 +801,21 @@ Facts:
 ${facts}` }], "low");
     }
     case "highlights": {
-      // body.text: one family note (an update or a visit), her name and the family's names already
-      // replaced on the phone; body.meds: her medicine names; body.today. Design: step-note-highlights.md.
+      // body.text: one family note (an update or a visit), the person's name and the family's names already
+      // replaced on the phone; body.meds: the person's medicine names; body.today. Design: step-note-highlights.md.
       const text = String(body.text ?? "").slice(0, 30000);
       if (text.trim().length < 50) throw new Error("No note sent.");
       const meds = (body.meds ?? []).slice(0, 60).map((m: unknown) => String(m).slice(0, 80)).join(", ");
       return await ask(highlightsSchema, [{ type: "text", text: `A family member wrote this note about the elderly relative they care for (often after a talk with a doctor or nurse, sometimes dictated, so it may ramble). Other family members will read your highlights instead of the whole note, and can still open the whole note.
 Rules:
-- Use only what the note says. Never add advice, a diagnosis, a cause, or what a number means for her health. Never soften or overstate what was said.
+- Use only what the note says. Never add advice, a diagnosis, a cause, or what a number means for their health. Never soften or overstate what was said.
 - Keep every number, date and medicine name exactly as written. If a name or number may be misspelled or misheard, still use it and add it to double_check.
-- Compare medicine names with her current medicines below; a new one or a change is a "medicine" highlight and a medication suggestion.
+- Compare medicine names with the current medicines below; a new one or a change is a "medicine" highlight and a medication suggestion.
 - "open" highlights are questions the family asked that were not answered, so they can be asked again.
 - Leave out small talk and feelings unless they change the plan. Plain, calm words a tired family member reads in 20 seconds.
 - Suggestions: only things clearly stated (a medicine started or ordered, a move to a hospital, rehab or other care, a lab value with its test, a dated appointment, a new care-team member, a new diagnosis). Never suggest stopping or changing a medicine unless the note says the clinician did. Each one quotes the note.
 Today is ${String(body.today ?? new Date().toISOString().slice(0, 10)).slice(0, 10)}.
-Her current medicines: ${meds || "none listed"}.
+The person's current medicines: ${meds || "none listed"}.
 
 Note:
 ${text}` }], "medium");
@@ -838,7 +839,7 @@ Today is ${new Date().toISOString().slice(0, 10)}.`;
     case "guidance": {
       const q = String(body.question ?? "").slice(0, 600);
       const found = await research(`${q}\nContext (no names): ${JSON.stringify(body.context ?? {}).slice(0, 4000)}`);
-      const out = await ask(guidanceSchema, [{ type: "text", text: `Answer the caregiver's question from the research notes, as currently recommended, citing the numbered sources. If the sources do not answer it, say so. Do not tell them to change treatment; turn anything treatment-related into questions for her care team.\nQuestion: ${q}\n\nResearch notes:\n${found.notes}\n\nNumbered sources:\n${numbered(found.sources)}` }], "medium");
+      const out = await ask(guidanceSchema, [{ type: "text", text: `Answer the caregiver's question from the research notes, as currently recommended, citing the numbered sources. If the sources do not answer it, say so. Do not tell them to change treatment; turn anything treatment-related into questions for the care team.\nQuestion: ${q}\n\nResearch notes:\n${found.notes}\n\nNumbered sources:\n${numbered(found.sources)}` }], "medium");
       return { ...out, source_list: found.sources };
     }
     default:
