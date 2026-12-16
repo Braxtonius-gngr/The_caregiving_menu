@@ -211,6 +211,7 @@ The kitchen works as it did before v0.20.0, now under one tab with four parts: *
 - **Variations** are stored as diffs against the parent recipe, not full copies.
 - **Diet profiles** hold rules (avoid, limit a nutrient, texture, timing, interaction) with a severity, a reason and a source. Starter packs cite public guidelines. Recipes get a fit badge per person.
 - **Food diary:** who ate what and when, before and after photos, "ate part" notes, fluid in food, and rough nutrition per day.
+- **Starter meal plans:** a week plan that goes with a starter pack, such as the renal-friendly week: daily pattern, a 7-day menu linked to the pack's recipes, snacks, a shopping list by aisle, store checks and questions to bring to the doctor. It ships as generic content; a family adds the recipes, the list and the questions to its own data with a tap. It supports decisions with the care team and is not a prescription.
 
 ---
 

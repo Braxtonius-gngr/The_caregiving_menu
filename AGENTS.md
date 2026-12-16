@@ -26,6 +26,7 @@ Conventions for anyone (human or agent) changing this repo.
 | `assets/js/fluids.js` | Fluid balance: outputs, the In/Out card and sheet, fluid in food, weights, the care day. |
 | `assets/js/history.js` | Entry history and restore, recent changes, the 30-day Trash, extra photos per entry. |
 | `assets/js/file.js` | The patient file (summary, care team, labs, visits, documents, updates, export) and the Kitchen tab. |
+| `assets/js/mealplan.js` | Starter meal plans for the Kitchen: the renal-friendly starter recipes and the week plan (menu, snacks, shopping list, store checks, questions for the doctor). Generic content only, no names or family health details. |
 | `assets/js/today.js` | The Today screen, the Daily meds screen and the How-to guide. |
 | `assets/js/insights.js` | Insights: timing review, patterns, AI-drafted schedules that need an approval first, sourced answers. |
 | `assets/js/notify.js` | Phone notification settings and the test button. |

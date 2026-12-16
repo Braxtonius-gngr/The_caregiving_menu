@@ -297,7 +297,7 @@ function renderPlan(arg) {
 }
 function renderQSheet(p) {
   var f = p.fields || {}, owner = State.role === 'owner' || State.role == null, meds = activeMeds(p.for_profile_id);
-  var from = { review: 'Timing review', research: 'Researched', family: 'Family' };
+  var from = { review: 'Timing review', research: 'Researched', family: 'Family', plan: 'Starter plan' };
   return '<p class="muted">' + esc(fmtWhen(p.occurred_at, true)) + ' · ' + (f.status === 'answered' ? 'Answered' : 'To ask') + '</p>' +
     '<div class="btn-row writer-only"><button class="btn sm" onclick="qsheetResearch(\'' + p.id + '\')">Add researched questions</button><button class="btn sm ghost" onclick="qsheetAddOwn(\'' + p.id + '\')">Add my own question</button><button class="btn sm ghost" onclick="qsheetPrint(\'' + p.id + '\')">Print for the visit</button></div><div id="qsStatus" aria-live="polite"></div>' +
     ((f.questions || []).length ? '' : '<p class="muted">No questions yet. Nothing stood out in Timing review; add researched questions or your own.</p>') +
