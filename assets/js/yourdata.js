@@ -26,9 +26,10 @@ function eraseBanner() {
 }
 
 /* ---------- Settings: Your data ---------- */
-function renderYourData() {
-  return (Sync.enabled() ? '<h2>Reports</h2><div class="card" id="reportsBox"><p class="muted">Sign in to see reports.</p></div>' : '') + '<h2>Your data</h2><div class="card" id="yourDataBox">' + (Sync.enabled() ? '<p class="muted">Sign in to export or delete.</p>' : '<p class="muted">Everything is on this phone only.</p>') + '</div>' +
-    '<h2>This phone only</h2><div class="card"><p class="muted">A backup of what is on this phone, and tools for this phone. They don’t change the family’s data in the cloud.</p><div class="btn-row"><button class="btn ghost" onclick="exportJSON()">Save a phone backup</button><button class="btn ghost" onclick="document.getElementById(\'importFile\').click()">Restore from backup</button><input id="importFile" type="file" accept="application/json,.json" class="hidden" onchange="importJSON(this)"><button class="btn ghost" onclick="loadSample()">Load sample data</button><button class="btn danger" onclick="if(confirm(\'Erase everything on this phone? The family’s data in the cloud stays.\'))DB.wipe().then(function(){location.reload()})">Erase this phone</button></div><p class="muted">v' + TCM_CONFIG.APP_VERSION + '</p></div>';
+function renderYourData(card) {
+  return (Sync.enabled() ? foldRow('set-reports', 'chat', 'Reports', 'Problems sent, and replies', card('<p class="muted">Sign in to see reports.</p>', 'reportsBox')) : '') +
+    foldRow('set-data', 'doc', 'Your data', State.eraseAfter ? 'This family is set to be deleted' : 'Take a copy, leave or delete', card(Sync.enabled() ? '<p class="muted">Sign in to export or delete.</p>' : '<p class="muted">Everything is on this phone only.</p>', 'yourDataBox'), !!State.eraseAfter) +
+    foldRow('set-phone', 'phone', 'This phone only', 'Backup, restore, sample data', card('<p class="muted">A backup of what is on this phone, and tools for this phone. They don’t change the family’s data in the cloud.</p><div class="btn-row"><button class="btn ghost" onclick="exportJSON()">Save a phone backup</button><button class="btn ghost" onclick="document.getElementById(\'importFile\').click()">Restore from backup</button><input id="importFile" type="file" accept="application/json,.json" class="hidden" onchange="importJSON(this)"><button class="btn ghost" onclick="loadSample()">Load sample data</button></div><div class="btn-row"><button class="btn danger" onclick="if(confirm(\'Erase everything on this phone? The family’s data in the cloud stays.\'))DB.wipe().then(function(){location.reload()})">Erase this phone</button></div>'));
 }
 function fillYourData(s) {
   var box = document.getElementById('yourDataBox'); if (!box) return;

@@ -50,6 +50,7 @@ var ICONS = {
   folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
   heart: '<path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z"/>',
   chev: '<path d="M9 6l6 6-6 6"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
   phone: '<path d="M6.6 3.5h2.6l1.4 4-1.9 1.3a11 11 0 0 0 6.5 6.5l1.3-1.9 4 1.4v2.6a2 2 0 0 1-2.2 2A16.5 16.5 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2z"/>'
 };
 function icon(name) { return '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">' + (ICONS[name] || '') + '</svg>'; }
@@ -128,6 +129,7 @@ function showScreen(name, arg) {
   var fn = { simple: renderSimple, home: renderHome, recipes: renderRecipes, scan: renderScan, pantry: renderPantry, diary: renderDiary, settings: renderSettings, recipe: renderRecipe, fluids: renderFluids, trash: renderTrash, file: renderFile, kitchen: renderKitchen, mealplan: renderMealPlan, meds: renderMeds, help: renderHelp, timing: renderTiming, patterns: renderPatterns, visit: renderVisit, plans: renderPlans, plan: renderPlan, phototest: renderPhotoTest, medcheck: renderMedCheck, handoff: renderHandoff, ask: renderAsk, reports: renderReports }[name];
   var el = document.getElementById('screen');
   el.innerHTML = fn ? fn(arg) : '';
+  refreshList(); refreshPantry();
   // A new screen settles in once; a re-render of the same screen (after a save) stays still.
   if (entering) { el.classList.remove('entering'); void el.offsetWidth; el.classList.add('entering'); clearTimeout(S.enterTimer); S.enterTimer = setTimeout(function () { el.classList.remove('entering'); }, 1200); }
   window.scrollTo(0, 0);
@@ -150,26 +152,60 @@ document.addEventListener('click', function (e) {
   var t = e.target.closest && e.target.closest('.tabbar .tab[data-tab]:not(.tab-scan)');
   if (t && typeof fxFromEl === 'function') fxFromEl(t, 0.35);
 });
-function refresh() { rebuildIndexes(); showScreen(currentScreen, S.lastArg); }
+// A save redraws the screen the person is on, so it stays where they had scrolled to.
+function refresh() { var y = window.scrollY; rebuildIndexes(); showScreen(currentScreen, S.lastArg); window.scrollTo(0, y); }
 
 /* ---------- shared bits ---------- */
+// Who the kitchen checks recipes for: the person picked, or the only one there is.
+function kitchenPerson() { return State.profiles.find(function (x) { return x.id === State.activeProfile; }) || (State.profiles.length === 1 ? State.profiles[0] : null); }
+function kitchenPeople() { return State.profiles.length > 1 ? profileSwitcher() : ''; }
+function cap(t) { t = String(t || ''); return t.charAt(0).toUpperCase() + t.slice(1); }
+function ingName(id) { return (S.ingById[id] || {}).name || '?'; }
+// "2026-12-24" as people say it: today, tomorrow, Thu, or Jan 8 when it is further off.
+function useBy(day) {
+  var away = Math.round((new Date(day + 'T12:00:00') - new Date(todayISO() + 'T12:00:00')) / 864e5), d = new Date(day + 'T12:00:00');
+  if (away < 0) return 'past its date (' + d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + '), check it first';
+  return 'use by ' + (away === 0 ? 'today' : away === 1 ? 'tomorrow' : d.toLocaleDateString(undefined, away < 7 ? { weekday: 'short' } : { month: 'short', day: 'numeric' }));
+}
+// ok, warn or bad from the diet rules; 'none' when the person has no rules, and 'unknown' when a limit
+// (salt, sugar...) can't be checked because an ingredient has no number for it. Neither may look like a pass.
+function dietFit(recipeId, pid) {
+  var info = S.recipeInfo[recipeId], level = info.fits[pid].level, rules = S.rulesByProfile[pid] || [], lines = S.linesByRecipe[recipeId] || [];
+  if (level !== 'ok') return level;
+  if (!rules.length) return 'none';
+  if (!lines.length) return 'unknown';
+  var gap = rules.some(function (r) {
+    return r.kind === 'limit_nutrient' && r.nutrient && lines.some(function (l) { var i = S.ingById[l.ingredient_id]; return !i || i.kcal_100g == null || i[r.nutrient === 'kcal' ? 'kcal_100g' : r.nutrient] == null; });
+  });
+  return gap ? 'unknown' : 'ok';
+}
 function profileBadge(recipeId) {
-  var p = State.activeProfile ? State.profiles.find(function (x) { return x.id === State.activeProfile; }) : null;
+  var p = kitchenPerson();
   if (!p) return '';
-  var f = S.recipeInfo[recipeId].fits[p.id];
-  var sym = { ok: '&#10003;', warn: icon('alert'), bad: '&#10007;' }[f.level];
-  return '<span class="badge ' + f.level + '" title="' + esc(f.reasons.join('; ')) + '">' + sym + ' ' + esc(p.person_name) + '</span>';
+  var level = dietFit(recipeId, p.id), f = S.recipeInfo[recipeId].fits[p.id];
+  if (level === 'none') return '';
+  if (level === 'unknown') return '<span class="badge">Can&rsquo;t check for ' + esc(p.person_name) + '</span>';
+  var sym = { ok: '&#10003;', warn: icon('alert'), bad: '&#10007;' }[level];
+  return '<span class="badge ' + level + '" title="' + esc(f.reasons.join('; ')) + '">' + sym + ' ' + esc(p.person_name) + '</span>';
 }
+// What is on hand for a recipe, in words.
+function onHand(cov) {
+  if (!cov.total) return '<span class="have-line">No ingredients listed yet</span>';
+  if (!cov.missing.length) return '<span class="have-line all">' + icon('tick') + ' Have everything</span>';
+  var more = cov.missing.length - 3;
+  return '<span class="have-line">Need ' + cov.missing.slice(0, 3).map(function (l) { return esc(ingName(l.ingredient_id)); }).join(', ') + (more > 0 ? ' and ' + more + ' more' : '') + '</span>';
+}
+function recipeMeta(r) {
+  var info = S.recipeInfo[r.id], min = (r.prep_min || 0) + (r.cook_min || 0), kcal = info.nut.perServing.kcal;
+  return [cap((r.meal_type || []).join(', ')), min ? min + ' min' : '', kcal ? kcal + ' kcal/serving' : ''].filter(Boolean).map(esc).join(' · ');
+}
+function recipeThumb(r) { return r.photo_data || r.photo_path ? '<img class="photo-thumb" alt="" data-photo="' + r.id + '" data-store="recipes"' + (r.photo_data ? ' src=\"' + esc(r.photo_data) + '\"' : '') + '>' : ''; }
 function recipeCard(r) {
-  var info = S.recipeInfo[r.id];
-  var miss = info.cov.missing.slice(0, 3).map(function (l) { return esc((S.ingById[l.ingredient_id] || {}).name || '?'); }).join(', ');
-  return '<div class="card tappable row" onclick="showScreen(\'recipe\',\'' + r.id + '\')">' +
-    (r.photo_data || r.photo_path ? '<img class="photo-thumb" alt="" data-photo="' + r.id + '" data-store="recipes"' + (r.photo_data ? ' src=\"' + esc(r.photo_data) + '\"' : '') + '>' : '') +
-    '<div class="grow"><h3>' + esc(r.title) + '</h3>' +
-    '<div class="muted">' + (r.cuisine ? esc(r.cuisine) + ' · ' : '') + (info.nut.perServing.kcal ? '~' + info.nut.perServing.kcal + ' kcal/serving · ' : '') + info.cov.have + '/' + info.cov.total + ' on hand' + (miss ? ' · need ' + miss : '') + '</div>' +
-    '<div class="chips" style="margin:4px 0 0">' + (r.review_flag ? '<span class="badge warn">' + icon('alert') + ' check</span>' : '') + profileBadge(r.id) + (r.meal_type || []).map(function (m) { return '<span class="badge">' + esc(m) + '</span>'; }).join('') + '</div>' +
-    '</div><div class="ring" style="--pct:' + info.cov.pct + '" title="' + info.cov.pct + '% of ingredients on hand"><span>' + info.cov.pct + '%</span></div></div>';
+  return '<div class="card rec tappable" role="button" tabindex="0" onclick="showScreen(\'recipe\',\'' + r.id + '\')" onkeydown="if(event.key===\'Enter\')this.click()">' + recipeThumb(r) +
+    '<div class="grow"><b>' + esc(r.title) + '</b><div class="muted">' + recipeMeta(r) + '</div>' + onHand(S.recipeInfo[r.id].cov) +
+    '<div class="rec-badges">' + (r.review_flag ? '<span class="badge warn">' + icon('alert') + ' check</span>' : '') + profileBadge(r.id) + '</div></div>' + icon('chev') + '</div>';
 }
+function recipeRows(list) { return '<div class="log-list">' + list.map(recipeCard).join('') + '</div>'; }
 function dvTiles(totals, targets) {
   var keys = ['kcal', 'sodium_mg', 'fiber_g', 'protein_g', 'sugar_g', 'potassium_mg'];
   var labels = { kcal: 'kcal', sodium_mg: 'sodium', fiber_g: 'fiber', protein_g: 'protein', sugar_g: 'sugar', potassium_mg: 'potassium' };
@@ -189,24 +225,43 @@ function setProfile(id) { State.activeProfile = id; DB.meta('active_profile', id
 // An empty Kitchen list says what would fill it and offers that step.
 function kitchenEmpty(text, label, tab, pic) { return '<div class="empty">' + (pic ? art(pic) : '') + text + '<div class="btn-row" style="justify-content:center"><button class="btn sm ghost" onclick="showScreen(\'kitchen\',{tab:\'' + tab + '\'})">' + label + '</button></div></div>'; }
 /* ---------- Kitchen ideas (was Home): what to cook, use up, restock, the shopping list ---------- */
+// The one recipe at the top: cookable now and right for this person, food that needs using first,
+// then whatever was cooked longest ago. A recipe that breaks a diet rule, or can't be checked, is never put here.
+function tonightCard(r, uses) {
+  var p = kitchenPerson();
+  return '<div class="next tonight"><div class="when">Cook tonight</div><div class="row between"><div class="grow"><div class="what">' + esc(r.title) + '</div><div class="muted">' + recipeMeta(r) + '</div></div>' + recipeThumb(r) + '</div>' +
+    '<ul class="why"><li>' + icon('tick') + ' You have everything</li>' + (p && dietFit(r.id, p.id) === 'ok' ? '<li>' + icon('tick') + ' Fits ' + esc(p.person_name) + '&rsquo;s diet rules</li>' : '') +
+    (uses.length ? '<li>' + icon('tick') + ' Uses up the ' + uses.map(esc).join(' and ') + '</li>' : '') + '</ul>' +
+    '<div class="btn-row"><button class="btn" onclick="showScreen(\'recipe\',\'' + r.id + '\')">See the recipe</button></div></div>';
+}
 function renderKitchenIdeas() {
-  var cookNow = State.recipes.filter(function (r) { return S.recipeInfo[r.id].cov.pct === 100 && S.recipeInfo[r.id].cov.total > 0; }).sort(function (a, b) { return (a.last_cooked_on || '') < (b.last_cooked_on || '') ? -1 : 1; });
-  var oneTrip = State.recipes.filter(function (r) { var c = S.recipeInfo[r.id].cov; return c.pct >= 80 && c.pct < 100; });
-  var expiring = Logic.expiringSoon(State.pantry, 4);
-  var expIds = {}; expiring.forEach(function (p) { expIds[p.ingredient_id] = true; });
-  var useUp = State.recipes.filter(function (r) { return (S.linesByRecipe[r.id] || []).some(function (l) { return expIds[l.ingredient_id]; }); });
+  var info = function (r) { return S.recipeInfo[r.id]; }, person = kitchenPerson();
+  var expiring = Logic.expiringSoon(State.pantry, 4), names = {};
+  expiring.forEach(function (p) { names[p.ingredient_id] = ingName(p.ingredient_id); });
+  // Food past its date is listed so it can be checked, but never offered as something to cook with.
+  var fresh = {}; expiring.forEach(function (p) { if (p.expires_on >= todayISO()) fresh[p.ingredient_id] = true; });
+  var usesOf = function (r) { return uniq((S.linesByRecipe[r.id] || []).filter(function (l) { return fresh[l.ingredient_id]; }).map(function (l) { return names[l.ingredient_id]; })); };
+  var cookNow = State.recipes.filter(function (r) { return info(r).cov.pct === 100 && info(r).cov.total > 0; }).sort(function (a, b) { return (a.last_cooked_on || '') < (b.last_cooked_on || '') ? -1 : 1; });
+  var good = cookNow.filter(function (r) { return !r.review_flag && !(S.linesByRecipe[r.id] || []).some(function (l) { return names[l.ingredient_id] && !fresh[l.ingredient_id]; }) && (person ? [person] : State.profiles).every(function (p) { return /^(ok|none)$/.test(dietFit(r.id, p.id)); }); });
+  var top = good.filter(function (r) { return usesOf(r).length; })[0] || good[0];
+  var shown = {}; if (top) shown[top.id] = true;
+  var take = function (list, n) { list = list.filter(function (r) { return !shown[r.id]; }).slice(0, n); list.forEach(function (r) { shown[r.id] = true; }); return list; };
+  var alsoNow = take(cookNow, 5);
+  var useUp = take(State.recipes.filter(function (r) { return usesOf(r).length; }), 4);
+  var oneTrip = take(State.recipes.filter(function (r) { var c = info(r).cov; return c.pct >= 80 && c.pct < 100; }), 5);
   var restock = Logic.restockSuggestions(State.pantry, S.usageByIng, S.ingById);
-  var html = profileSwitcher();
-  // A family on the renal starter pack sees its meal plan first; everyone else finds it at the bottom.
-  var renalPlan = hasRenalPack();
-  if (renalPlan) html += '<h2>Meal plan</h2>' + mealPlanCard();
-  if (!State.recipes.length) html += '<div class="card"><h3>Welcome</h3><p class="muted">Add a recipe and a few pantry items and this screen fills in with what you can cook tonight. Try <b>Settings &rarr; Load sample data</b> to see it working.</p></div>';
-  html += '<h2>Cook tonight</h2>' + (cookNow.length ? cookNow.slice(0, 6).map(recipeCard).join('') : kitchenEmpty('Nothing you can cook from the pantry yet.', 'Add a recipe', 'add', 'empty-kitchen'));
-  html += '<h2>One trip away</h2>' + (oneTrip.length ? oneTrip.slice(0, 6).map(recipeCard).join('') : kitchenEmpty('No recipes one shopping trip away.', 'See the pantry', 'pantry'));
-  if (useUp.length) html += '<h2>Use it up</h2><p class="muted">' + expiring.map(function (p) { return esc(S.ingById[p.ingredient_id].name) + ' (' + esc(p.expires_on) + ')'; }).join(', ') + '</p>' + useUp.slice(0, 4).map(recipeCard).join('');
-  if (restock.length) html += '<h2>Restock</h2>' + restock.map(function (s) { return '<div class="list-item"><div class="grow"><b>' + esc(S.ingById[s.ingredient_id].name) + '</b><div class="muted">' + esc(s.why) + '</div></div><button class="btn sm" onclick="addToList(\'' + s.ingredient_id + '\',\'low_stock\')">+ list</button></div>'; }).join('');
   var open = State.shopping.filter(function (s) { return !s.done; });
-  if (open.length) html += '<h2>Shopping list (' + open.length + ')</h2>' + renderShoppingList(open);
+  var renalPlan = hasRenalPack(), html = kitchenPeople();
+  // A family on the renal starter pack sees its meal plan first; everyone else finds it at the bottom.
+  if (renalPlan) html += '<h2>Meal plan</h2>' + mealPlanCard();
+  if (!State.recipes.length) html += '<div class="card"><h3>Welcome</h3><p class="muted">Add a recipe and a few pantry items and this screen fills in with what you can cook tonight. Try <b>Settings &rarr; This phone only &rarr; Load sample data</b> to see it working.</p></div>';
+  html += top ? tonightCard(top, usesOf(top)) : cookNow.length ? '' : kitchenEmpty('Nothing you can cook from the pantry yet.', 'Add a recipe', 'add', 'empty-kitchen');
+  if (expiring.length) html += '<div class="note soon"><b>Use soon</b><ul>' + expiring.slice().sort(function (a, b) { return a.expires_on < b.expires_on ? -1 : 1; }).map(function (p) { return '<li>' + esc(cap(names[p.ingredient_id])) + ': ' + esc(useBy(p.expires_on)) + '</li>'; }).join('') + '</ul></div>';
+  if (alsoNow.length) html += '<h2>' + (top ? 'You could also cook' : 'You have everything for') + '</h2>' + recipeRows(alsoNow);
+  if (useUp.length) html += '<h2>Other ways to use it up</h2>' + recipeRows(useUp);
+  if (oneTrip.length) html += '<h2>One trip away</h2>' + recipeRows(oneTrip);
+  if (open.length || restock.length) html += '<h2>Shopping list' + (open.length ? ' (' + open.length + ')' : '') + '</h2>' + (open.length ? renderShoppingList(open) : '');
+  if (restock.length) html += '<div class="card"><h3>Running low</h3>' + restock.map(function (s) { var n = ingName(s.ingredient_id); return '<div class="list-item"><div class="grow"><b>' + esc(cap(n)) + '</b><div class="muted">' + esc(cap(s.why)) + '</div></div><button class="btn sm ghost" aria-label="Add ' + esc(n) + ' to the list" onclick="addToList(\'' + s.ingredient_id + '\',\'low_stock\')">+ List</button></div>'; }).join('') + '</div>';
   if (!renalPlan) html += '<h2>Starter meal plans</h2>' + mealPlanCard();
   return html;
 }
@@ -222,12 +277,14 @@ function shoppingByAisle(items) {
   return aisleOrder().filter(function (a) { return byCat[a]; }).map(function (a) { return { aisle: a, items: byCat[a] }; })
     .concat(Object.keys(byCat).filter(function (c) { return aisleOrder().indexOf(c) < 0; }).map(function (c) { return { aisle: c, items: byCat[c] }; }));
 }
+var SHOP_WHY = { low_stock: 'running low', missing_for_recipe: 'for a recipe', renal_week: 'for the meal plan', manual: '' };
 function renderShoppingList(items) {
-  return shoppingByAisle(items).map(function (g) {
-    return '<div class="card"><h3>' + esc(g.aisle) + '</h3>' + g.items.map(function (s) {
-      return '<label class="list-item"><input type="checkbox" style="width:auto" onchange="toggleShop(\'' + s.id + '\')"><div class="grow">' + esc((S.ingById[s.ingredient_id] || {}).name) + ' <span class="muted">' + fmtQty(s.qty, s.unit) + ' · ' + esc((s.reason || '').replace(/_/g, ' ')) + '</span></div></label>';
-    }).join('') + '</div>';
-  }).join('') + '<div class="btn-row"><button class="btn ghost sm" onclick="shareShoppingList()">Share list</button></div>';
+  return '<div class="card shop">' + shoppingByAisle(items).map(function (g) {
+    return '<h3>' + esc(cap(g.aisle)) + '</h3>' + g.items.map(function (s) {
+      var why = SHOP_WHY[s.reason] != null ? SHOP_WHY[s.reason] : (s.reason || '').replace(/_/g, ' ');
+      return '<label class="list-item"><input type="checkbox" onchange="toggleShop(\'' + s.id + '\')"><span class="grow"><b>' + esc(cap(ingName(s.ingredient_id))) + '</b><span class="muted">' + [fmtQty(s.qty, s.unit), esc(why)].filter(Boolean).join(' · ') + '</span></span></label>';
+    }).join('');
+  }).join('') + '<div class="btn-row"><button class="btn ghost sm" onclick="shareShoppingList()">Share the list</button></div></div>';
 }
 function shoppingListText() {
   return 'Shopping list\n' + shoppingByAisle(State.shopping.filter(function (s) { return !s.done; })).map(function (g) {
@@ -261,7 +318,8 @@ function matchesQuery(r, q) {
   return q.toLowerCase().split(/\s+/).every(function (t) { return hay.indexOf(t) > -1; });
 }
 function filteredRecipes() {
-  var f = State.filters, q = State.q;
+  var f = State.filters, q = State.q, who = kitchenPerson();
+  if (who && !(S.rulesByProfile[who.id] || []).length) who = null; // no rules, nothing to filter by
   var expIds = {}; Logic.expiringSoon(State.pantry, 4).forEach(function (p) { expIds[p.ingredient_id] = true; });
   return State.recipes.filter(function (r) {
     var info = S.recipeInfo[r.id];
@@ -271,26 +329,29 @@ function filteredRecipes() {
     if (f.fit === 'expiring' && !(S.linesByRecipe[r.id] || []).some(function (l) { return expIds[l.ingredient_id]; })) return false;
     if (f.meal && (r.meal_type || []).indexOf(f.meal) < 0) return false;
     if (f.cat && !(S.linesByRecipe[r.id] || []).some(function (l) { return (S.ingById[l.ingredient_id] || {}).category === f.cat; })) return false;
-    if (f.profileOk && State.activeProfile && info.fits[State.activeProfile].level !== 'ok') return false;
+    if (f.profileOk && who && dietFit(r.id, who.id) !== 'ok') return false;
     if (f.review && !r.review_flag) return false;
     return true;
   }).sort(function (a, b) { return S.recipeInfo[b.id].cov.pct - S.recipeInfo[a.id].cov.pct; });
 }
 function renderRecipes() {
-  var list = filteredRecipes();
-  var chips = function (k, vals) { return vals.map(function (v) { return '<span class="chip ' + (State.filters[k] === v ? 'on' : '') + '" onclick="toggleFilter(\'' + k + '\',\'' + v + '\')">' + esc(v) + '</span>'; }).join(''); };
-  var buyHint = '';
-  if (State.q && !list.length) {
-    var ing = Logic.ingredientMatch(State.q, State.ingredients);
-    if (ing) { var n = State.recipes.filter(function (r) { return (S.linesByRecipe[r.id] || []).some(function (l) { return l.ingredient_id === ing.id; }); }).length; buyHint = '<div class="note">' + n + ' recipe' + (n === 1 ? '' : 's') + ' use ' + esc(ing.name) + '. <button class="btn sm" onclick="addToList(\'' + ing.id + '\',\'manual\')">Add to list</button></div>'; }
-  }
-  return '<div class="search"><input placeholder="Search recipes, ingredients, cuisine" value="' + esc(State.q) + '" oninput="State.q=this.value;refreshList()"></div>' +
-    profileSwitcher() +
-    '<div class="chips">' + chips('fit', FACETS.fit) + (State.activeProfile ? '<span class="chip ' + (State.filters.profileOk ? 'on' : '') + '" onclick="State.filters.profileOk=!State.filters.profileOk;refresh()">&#10003; fits profile</span>' : '') + '</div>' +
-    '<div class="chips">' + chips('meal', FACETS.meal) + '</div><div class="chips">' + chips('cat', FACETS.cat) + '</div>' +
+  var f = State.filters, who = kitchenPerson();
+  var chip = function (on, act, word) { return '<button class="chip' + (on ? ' on' : '') + '" aria-pressed="' + !!on + '" onclick="' + act + '">' + esc(word) + '</button>'; };
+  var chips = function (k, vals) { return vals.map(function (v) { return chip(f[k] === v, 'toggleFilter(\'' + k + '\',\'' + v + '\')', cap(v)); }).join(''); };
+  var picked = [f.meal, f.cat].filter(Boolean).map(cap).join(', ');
+  return '<div class="search"><input type="search" aria-label="Search recipes" placeholder="Search recipes, ingredients, cuisine" value="' + esc(State.q) + '" oninput="State.q=this.value;refreshList()"></div>' +
+    kitchenPeople() +
+    '<div class="chips">' + chips('fit', FACETS.fit) + (who && (S.rulesByProfile[who.id] || []).length ? chip(f.profileOk, 'State.filters.profileOk=!State.filters.profileOk;refresh()', 'Fits ' + who.person_name) : '') + '</div>' +
+    '<details class="more-filters" data-fold="recipe-filters"' + (foldOpen('recipe-filters') ? ' open' : '') + ' ontoggle="foldSave(this)"><summary>' + (picked ? 'Showing: <b>' + esc(picked) + '</b>' : 'Meal and food type') + icon('chev') + '</summary>' +
+    '<div class="chips">' + chips('meal', FACETS.meal) + '</div><div class="chips">' + chips('cat', FACETS.cat) + '</div></details>' +
     reviewBanner() +
-    '<div class="btn-row"><button class="btn" onclick="editRecipe()">+ New recipe</button></div>' +
-    '<div id="recipeList">' + (list.length ? list.map(recipeCard).join('') : '<div class="empty">No matches.</div>' + buyHint) + '</div>';
+    '<div class="row between"><h2 id="recipeCount"></h2><button class="btn sm writer-only" onclick="editRecipe()">+ New recipe</button></div>' +
+    '<div id="recipeList"></div>';
+}
+function recipeListHtml(list) {
+  if (list.length) return recipeRows(list);
+  var ing = State.q && Logic.ingredientMatch(State.q, State.ingredients), n = ing ? State.recipes.filter(function (r) { return (S.linesByRecipe[r.id] || []).some(function (l) { return l.ingredient_id === ing.id; }); }).length : 0;
+  return '<div class="empty">' + (State.recipes.length ? 'No matches.' : 'No recipes yet.') + '</div>' + (ing ? '<div class="note">' + plural(n, 'recipe uses', 'recipes use') + ' ' + esc(ing.name) + '. <button class="btn sm" onclick="addToList(\'' + ing.id + '\',\'manual\')">Add to list</button></div>' : '');
 }
 function reviewBanner() {
   var n = State.recipes.filter(function (r) { return r.review_flag; }).length;
@@ -298,7 +359,12 @@ function reviewBanner() {
   return '<div class="note">' + (n ? n + ' imported recipe' + (n === 1 ? '' : 's') + ' flagged to check. ' : 'Nothing left to check. ') +
     '<button class="btn sm' + (State.filters.review ? '' : ' ghost') + '" onclick="State.filters.review=!State.filters.review;refresh()">' + (State.filters.review ? 'Show all' : 'Show flagged') + '</button></div>';
 }
-function refreshList() { var el = document.getElementById('recipeList'); if (el) { var list = filteredRecipes(); el.innerHTML = list.length ? list.map(recipeCard).join('') : '<div class="empty">No matches.</div>'; hydratePhotos(); } }
+function refreshList() {
+  var el = document.getElementById('recipeList'); if (!el) return;
+  var list = filteredRecipes();
+  document.getElementById('recipeCount').textContent = plural(list.length, 'recipe');
+  el.innerHTML = recipeListHtml(list); hydratePhotos();
+}
 
 function renderRecipe(id) {
   S.lastArg = id;
@@ -310,19 +376,19 @@ function renderRecipe(id) {
   if (r.review_flag) fitHtml += '<div class="note"><b>Check this import:</b> ' + esc(r.review_flag) + ' <button class="btn sm" onclick="clearReviewFlag(\'' + id + '\')">Looks good</button> <button class="btn sm ghost" onclick="editRecipe(\'' + id + '\')">Fix it</button></div>';
   State.profiles.forEach(function (p) { var f = info.fits[p.id]; if (f.reasons.length) fitHtml += '<div class="note"><b>' + esc(p.person_name) + ':</b> ' + esc(f.reasons.join('; ')) + ' <button class="btn sm ghost" onclick="askSwaps(\'' + id + '\',\'' + p.id + '\')">Suggest swaps</button></div>'; });
   return (r.photo_data || r.photo_path ? '<img class="photo-hero" alt="Photo of ' + esc(r.title) + '" data-photo="' + r.id + '" data-store="recipes"' + (r.photo_data ? ' src=\"' + esc(r.photo_data) + '\"' : '') + '>' : '') +
-    '<div class="card"><div class="row between"><h2 style="margin:0">' + esc(r.title) + '</h2><div class="ring" style="--pct:' + info.cov.pct + '"><span>' + info.cov.pct + '%</span></div></div>' +
-    '<div class="muted">' + [r.cuisine, r.servings ? r.servings + ' servings' : '', (r.prep_min || r.cook_min) ? ((r.prep_min || 0) + (r.cook_min || 0)) + ' min' : '', r.times_cooked ? 'cooked ' + r.times_cooked + 'x' : ''].filter(Boolean).map(esc).join(' · ') + '</div>' +
-    '<div class="chips">' + profileBadge(id) + '</div>' + fitHtml +
-    '<div class="btn-row"><button class="btn" onclick="cookedThis(\'' + id + '\')">I cooked this</button><button class="btn ghost" onclick="logFromRecipe(\'' + id + '\')">I ate this</button><button class="btn ghost" onclick="addMissingToList(\'' + id + '\')">Add missing to list</button><button class="btn ghost" onclick="editRecipe(\'' + id + '\')">Edit</button></div></div>' +
+    '<div class="next recipe-top"><div class="what">' + esc(r.title) + '</div>' +
+    '<div class="muted">' + [r.cuisine, r.servings ? plural(r.servings, 'serving') : '', (r.prep_min || r.cook_min) ? ((r.prep_min || 0) + (r.cook_min || 0)) + ' min' : '', r.times_cooked ? 'cooked ' + (r.times_cooked === 1 ? 'once' : r.times_cooked + ' times') : ''].filter(Boolean).map(esc).join(' · ') + '</div>' +
+    '<div class="rec-badges">' + onHand(info.cov) + profileBadge(id) + '</div>' + fitHtml +
+    '<div class="btn-row"><button class="btn" onclick="cookedThis(\'' + id + '\')">I cooked this</button><button class="btn ghost" onclick="logFromRecipe(\'' + id + '\')">I ate this</button>' + (info.cov.missing.length ? '<button class="btn ghost" onclick="addMissingToList(\'' + id + '\')">Add missing to list</button>' : '') + '<button class="btn ghost" onclick="editRecipe(\'' + id + '\')">Edit</button></div></div>' +
     '<h2>Ingredients</h2><div class="card">' + (lines.length ? lines.map(function (l) {
       var ing = S.ingById[l.ingredient_id] || {}; var have = !info.cov.missing.some(function (m) { return m.id === l.id; });
-      return '<div class="ing-line ' + (have ? 'have' : '') + '"><div>' + (have || l.optional ? '<span class="have-mark">&#10003;</span>' : '<span class="need-mark">&#9675;</span>') + ' ' + esc(fmtQty(l.qty, l.unit)) + ' <b>' + esc(ing.name || '?') + '</b>' + (l.prep_note ? ' <span class="muted">' + esc(l.prep_note) + '</span>' : '') + (l.optional ? ' <span class="badge">optional</span>' : '') + '</div><span class="muted">' + esc(ing.category || '') + '</span></div>';
+      return '<div class="ing-line ' + (have ? 'have' : '') + '"><div>' + (have || l.optional ? '<span class="have-mark">&#10003;</span>' : '<span class="need-mark">&#9675;</span>') + ' ' + esc(fmtQty(l.qty, l.unit)) + ' <b>' + esc(ing.name || '?') + '</b>' + (l.prep_note ? ' <span class="muted">' + esc(l.prep_note) + '</span>' : '') + (l.optional ? ' <span class="badge">optional</span>' : '') + '</div>' + (have || l.optional ? '' : '<span class="badge">need</span>') + '</div>';
     }).join('') : '<div class="empty">No ingredients yet.</div>') + '</div>' +
     '<h2>Steps</h2><div class="card">' + ((r.steps || []).length ? '<ol class="steps">' + r.steps.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ol>' : '<div class="empty">No steps yet.</div>') + '</div>' +
     (r.notes ? '<h2>Notes</h2><div class="card">' + esc(r.notes).replace(/\n/g, '<br>') + '</div>' : '') +
-    '<h2>Nutrition per serving <span class="muted">(' + info.nut.knownLines + '/' + info.nut.totalLines + ' lines have data)</span></h2>' + dvTiles(info.nut.perServing) +
-    '<h2>Variations</h2><div class="chips">' + ['lighter', 'faster', 'use what I have', 'different cuisine', 'leftover remix'].map(function (a) { return '<span class="chip" onclick="askVariation(\'' + id + '\',\'' + a + '\')">' + a + '</span>'; }).join('') + '</div>' +
-    (vars.length ? vars.map(function (v) { return '<div class="card"><h3>' + esc(v.title) + ' <span class="badge">' + esc(v.kind) + '</span></h3><div class="muted">' + esc((v.body && v.body.summary) || '') + '</div>' + ((v.body && v.body.changes) || []).map(function (c) { return '<div>&bull; ' + esc(c) + '</div>'; }).join('') + '</div>'; }).join('') : '<div class="empty">None saved. Pick an angle above.</div>');
+    '<h2>Nutrition per serving</h2>' + (info.nut.knownLines < info.nut.totalLines ? '<p class="note">Only ' + info.nut.knownLines + ' of ' + info.nut.totalLines + ' ingredients have nutrition data, so the real numbers are higher.</p>' : '') + dvTiles(info.nut.perServing) +
+    '<h2>Variations</h2><p class="muted">Pick one and the AI suggests a version.</p><div class="chips">' + ['lighter', 'faster', 'use what I have', 'different cuisine', 'leftover remix'].map(function (a) { return '<button class="chip" onclick="askVariation(\'' + id + '\',\'' + a + '\')">' + cap(a) + '</button>'; }).join('') + '</div>' +
+    (vars.length ? vars.map(function (v) { return '<div class="card"><h3>' + esc(v.title) + ' <span class="badge">' + esc(v.kind) + '</span></h3><div class="muted">' + esc((v.body && v.body.summary) || '') + '</div>' + ((v.body && v.body.changes) || []).map(function (c) { return '<div>&bull; ' + esc(c) + '</div>'; }).join('') + '</div>'; }).join('') : '');
 }
 
 function editRecipe(id) {
@@ -382,20 +448,19 @@ function deleteRecipe(id) {
   Promise.all((S.linesByRecipe[id] || []).map(function (l) { return DB.remove('recipe_ingredients', l.id); })).then(function () { return DB.remove('recipes', id); }).then(function () { closeSheet(); return loadAll(); }).then(function () { showScreen('recipes'); });
 }
 
+function linkRow(pic, word, act) { return '<button class="link-row" onclick="' + act + '"><span class="sr-ico">' + icon(pic) + '</span><span class="grow">' + word + '</span>' + icon('chev') + '</button>'; }
+
 /* ---------- Add / Scan ---------- */
 function renderScan() {
   var cloud = Sync.enabled();
-  return '<p class="muted">' + (cloud ? 'Photos and links are parsed in the cloud; the result always lands on a review screen first.' : 'Cloud not configured, so photo/receipt/link parsing is off. Barcodes, manual and paste entry still work.') + '</p>' +
-    '<div class="grid-big">' +
-    '<div class="big-btn" onclick="scanPhoto(\'recipe\')">' + iconDot('camera') + 'Recipe photo<div class="muted">card, cookbook, handwriting</div></div>' +
-    '<div class="big-btn" onclick="scanPhoto(\'receipt\')">' + iconDot('receipt') + 'Receipt<div class="muted">adds to pantry</div></div>' +
-    '<div class="big-btn" onclick="scanGroceries(false)">' + iconDot('bag') + 'Groceries photo<div class="muted">fridge, shelf, bags: adds to pantry</div></div>' +
-    '<div class="big-btn" onclick="scanGroceries(true)">' + iconDot('image') + 'Groceries from saved photos<div class="muted">up to 6 at once</div></div>' +
-    '<div class="big-btn" onclick="scanBarcode()">' + iconDot('barcode') + 'Barcode<div class="muted">packaged item</div></div>' +
-    '<div class="big-btn" onclick="pasteRecipe()">' + iconDot('link') + 'Link / paste<div class="muted">URL or text</div></div>' +
-    '</div>' +
-    '<div class="btn-row"><button class="btn ghost" onclick="scanPhoto(\'recipe\', true)">' + icon('image') + ' Recipe from saved photo</button><button class="btn ghost" onclick="scanPhoto(\'receipt\', true)">' + icon('image') + ' Receipt from saved photo</button><button class="btn ghost" onclick="batchImportRecipes()">' + icon('books') + ' Batch import recipes</button></div>' +
-    '<h2>Manual</h2><div class="btn-row"><button class="btn ghost" onclick="editRecipe()">Type a recipe</button><button class="btn ghost" onclick="editPantryItem()">Add pantry item</button><button class="btn ghost" onclick="logFood()">Log a meal</button></div>' +
+  return '<p class="muted">' + (cloud ? 'You check everything the photo reader finds before it is saved.' : 'Photos, receipts and links need the cloud, which is not set up on this phone. Barcodes, typing and pasting still work.') + '</p>' +
+    '<h2>Recipes</h2><div class="capture">' + capBtn(icon('camera'), 'Photo', 'scanPhoto(\'recipe\')', 'Take a photo of a recipe', true) + capBtn(icon('image'), 'Saved photo', 'scanPhoto(\'recipe\', true)', 'Recipe from a saved photo') +
+    capBtn(icon('link'), 'Link or text', 'pasteRecipe()', 'Paste a recipe link or text') + capBtn(icon('pencil'), 'Type it', 'editRecipe()', 'Type a recipe') + '</div>' +
+    '<div class="link-list">' + linkRow('books', 'Import several recipe photos', 'batchImportRecipes()') + '</div>' +
+    '<h2>Groceries</h2><div class="capture">' + capBtn(icon('camera'), 'Photo', 'scanGroceries(false)', 'Take a photo of groceries', true) + capBtn(icon('receipt'), 'Receipt', 'scanPhoto(\'receipt\')', 'Take a photo of a receipt') +
+    capBtn(icon('barcode'), 'Barcode', 'scanBarcode()', 'Scan a barcode') + capBtn(icon('pencil'), 'Type it', 'editPantryItem()', 'Type a pantry item') + '</div>' +
+    '<div class="link-list">' + linkRow('image', 'Groceries from saved photos', 'scanGroceries(true)') + linkRow('receipt', 'Receipt from a saved photo', 'scanPhoto(\'receipt\', true)') + '</div>' +
+    '<h2>Eaten already</h2><div class="link-list">' + linkRow('meal', 'Log a meal', 'logFood()') + '</div>' +
     '<input id="scanFile" type="file" accept="image/*" capture="environment" class="hidden" onchange="onScanFile(this)">' +
     '<input id="scanLibrary" type="file" accept="image/*" class="hidden" onchange="onScanFile(this)">' +
     '<input id="scanBatch" type="file" accept="image/*" multiple class="hidden" onchange="onBatchFiles(this)">' + groceryInputs();
@@ -710,19 +775,30 @@ function guessLocation(ing) {
 
 /* ---------- Pantry ---------- */
 function renderPantry() {
-  var q = (State.pq || '').toLowerCase();
-  var items = State.pantry.filter(function (p) { return !q || ((S.ingById[p.ingredient_id] || {}).name || '').toLowerCase().indexOf(q) > -1; });
-  var byLoc = {}; items.forEach(function (p) { (byLoc[p.location || 'pantry'] = byLoc[p.location || 'pantry'] || []).push(p); });
-  var expiring = Logic.expiringSoon(State.pantry, 4);
-  return '<div class="search"><input placeholder="Search pantry" value="' + esc(State.pq || '') + '" oninput="State.pq=this.value;refresh()"></div>' +
-    '<div class="btn-row"><button class="btn" onclick="editPantryItem()">+ Add item</button><button class="btn ghost" onclick="scanGroceries(false)">' + icon('camera') + ' Photo of groceries</button><button class="btn ghost" onclick="scanGroceries(true)">' + icon('image') + ' From saved photos</button><button class="btn ghost" onclick="showScreen(\'scan\')">Scan receipt</button></div>' + groceryInputs() +
-    (expiring.length ? '<div class="note">Expiring soon: ' + expiring.map(function (p) { return esc(S.ingById[p.ingredient_id].name); }).join(', ') + '</div>' : '') +
-    (items.length ? ['fridge', 'freezer', 'pantry', 'counter'].filter(function (l) { return byLoc[l]; }).map(function (loc) {
-      return '<h2>' + loc + ' (' + byLoc[loc].length + ')</h2><div class="card">' + byLoc[loc].sort(function (a, b) { return S.ingById[a.ingredient_id].name.localeCompare(S.ingById[b.ingredient_id].name); }).map(function (p) {
-        var ing = S.ingById[p.ingredient_id] || {};
-        return '<div class="list-item"><div class="grow" onclick="editPantryItem(\'' + p.id + '\')"><b>' + esc(ing.name) + '</b> <span class="muted">' + esc(ing.category || '') + (p.expires_on ? ' · exp ' + esc(p.expires_on) : '') + (p.par_qty != null ? ' · par ' + esc(p.par_qty) : '') + '</span></div><div class="qty-ctl"><button onclick="bumpQty(\'' + p.id + '\',-1)">&minus;</button><span>' + fmtQty(p.qty, p.unit) + '</span><button onclick="bumpQty(\'' + p.id + '\',1)">+</button></div></div>';
-      }).join('') + '</div>';
-    }).join('') : '<div class="empty">Pantry is empty. Add items or scan a receipt.</div>');
+  return '<div class="search"><input type="search" aria-label="Search the pantry" placeholder="Search pantry" value="' + esc(State.pq || '') + '" oninput="State.pq=this.value;refreshPantry()"></div>' +
+    '<div class="capture writer-only">' + capBtn(icon('plus'), 'Add item', 'editPantryItem()', 'Add a pantry item', true) + capBtn(icon('camera'), 'Photo', 'scanGroceries(false)', 'Take a photo of groceries') + capBtn(icon('image'), 'Saved photo', 'scanGroceries(true)', 'Groceries from saved photos') + capBtn(icon('receipt'), 'Receipt', 'showScreen(\'kitchen\',{tab:\'add\'})', 'Scan a receipt') + '</div>' + groceryInputs() +
+    '<div id="pantryList"></div>';
+}
+function pantryRow(p, soon) {
+  var n = ingName(p.ingredient_id), low = p.par_qty != null && (p.qty || 0) < p.par_qty;
+  return '<div class="list-item"><button class="row-open grow" onclick="editPantryItem(\'' + p.id + '\')"><b>' + esc(cap(n)) + '</b>' +
+    (p.expires_on ? '<span class="' + (soon ? 'badge warn' : 'muted') + '">' + esc(cap(useBy(p.expires_on))) + '</span>' : '') +
+    (low ? '<span class="muted">Low: restock below ' + esc(p.par_qty) + '</span>' : '') + '</button>' +
+    '<div class="qty-ctl"><button class="writer-only" aria-label="Less ' + esc(n) + '" onclick="bumpQty(\'' + p.id + '\',-1)">&minus;</button><span>' + fmtQty(p.qty, p.unit) + '</span><button class="writer-only" aria-label="More ' + esc(n) + '" onclick="bumpQty(\'' + p.id + '\',1)">+</button></div></div>';
+}
+// Only the list redraws while someone types a search, so the keyboard stays up.
+function refreshPantry() {
+  var el = document.getElementById('pantryList'); if (!el) return;
+  var q = (State.pq || '').toLowerCase(), byLoc = {}, soon = {};
+  Logic.expiringSoon(State.pantry, 4).forEach(function (p) { soon[p.id] = true; });
+  var items = State.pantry.filter(function (p) { return !q || ingName(p.ingredient_id).toLowerCase().indexOf(q) > -1; });
+  var card = function (title, list) { return '<h2>' + title + ' (' + list.length + ')</h2><div class="card list-card">' + list.map(function (p) { return pantryRow(p, soon[p.id]); }).join('') + '</div>'; };
+  var first = items.filter(function (p) { return soon[p.id]; }).sort(function (a, b) { return a.expires_on < b.expires_on ? -1 : 1; });
+  items.forEach(function (p) { if (!soon[p.id]) (byLoc[p.location || 'pantry'] = byLoc[p.location || 'pantry'] || []).push(p); });
+  el.innerHTML = !items.length ? '<div class="empty">' + (State.pantry.length ? 'No matches.' : 'Pantry is empty. Add items or scan a receipt.') + '</div>' :
+    (first.length ? card('Use soon', first) : '') + ['fridge', 'freezer', 'pantry', 'counter'].filter(function (l) { return byLoc[l]; }).map(function (loc) {
+      return card(cap(loc), byLoc[loc].sort(function (a, b) { return ingName(a.ingredient_id).localeCompare(ingName(b.ingredient_id)); }));
+    }).join('');
 }
 function bumpQty(id, d) {
   var p = State.pantry.find(function (x) { return x.id === id; }); if (!p) return;
@@ -1436,26 +1512,44 @@ function addQuestionsToNotes() {
 }
 
 /* ---------- Settings ---------- */
+/* Settings: the account first, then one row per area (P-030). Row names are the ones the guide and the
+ * other screens use ("Settings -> Diet profiles"), so keep them in step. A row opens by itself when it needs someone. */
 function renderSettings() {
-  var cloud = Sync.enabled();
-  return '<h2>Cloud sync</h2><div class="card">' + (cloud ? '<div id="authBox">Checking...</div>' + (Sync.config().source !== 'off' ? '<p><button class="linkish" onclick="disconnectCloud()">Disconnect this device from the cloud</button></p>' : '')
+  var cloud = Sync.enabled(), waiting = State.role === 'owner' || State.role == null ? State.pendingMembers || [] : [];
+  var card = function (inner, id) { return '<div class="card"' + (id ? ' id="' + id + '"' : '') + '>' + inner + '</div>'; };
+  var group = function (title, rows) { return '<h2>' + title + '</h2><div class="fold-group">' + rows + '</div>'; };
+  var perm = typeof Notification === 'undefined' ? '' : Notification.permission;
+  var people = State.profiles.map(function (p) { return esc(p.person_name); }).join(', ');
+  return '<div class="card account">' + (cloud ? '<div id="authBox">Checking...</div>' + (Sync.config().source !== 'off' ? '<p><button class="linkish" onclick="disconnectCloud()">Disconnect this device from the cloud</button></p>' : '')
     : Sync.configured() ? '<p class="muted">Cloud details are set, but the sync library did not load. Check the connection and reload.</p>'
-    : '<p class="muted">Everything stays on this device until you connect your Supabase project. If someone sent you a setup link, just open it on this device instead.</p>' +
-      '<label>Project URL</label><input id="cfgUrl" placeholder="https://abcd1234.supabase.co" autocomplete="off">' +
-      '<label>Anon (public) key</label><input id="cfgKey" placeholder="eyJ..." autocomplete="off">' +
+    : '<h3>Cloud sync</h3><p class="muted">Everything stays on this device until you connect your Supabase project. If someone sent you a setup link, just open it on this device instead.</p>' +
+      '<label for="cfgUrl">Project URL</label><input id="cfgUrl" placeholder="https://abcd1234.supabase.co" autocomplete="off">' +
+      '<label for="cfgKey">Anon (public) key</label><input id="cfgKey" placeholder="eyJ..." autocomplete="off">' +
       '<div class="btn-row"><button class="btn sm" onclick="connectCloud()">Connect</button></div>') + '</div>' +
-    (cloud ? '<h2>Family</h2><div class="card" id="familyBox">Loading...</div><h2>Notifications</h2><div class="card" id="notifyBox">Loading...</div>' + hlSettingsCard() : '') +
-    '<h2>Diet profiles</h2>' + State.profiles.map(function (p) {
-      var rules = S.rulesByProfile[p.id] || [];
-      return '<div class="card"><div class="row between"><h3>' + esc(p.person_name) + '</h3><button class="btn sm ghost" onclick="editProfile(\'' + p.id + '\')">Edit</button></div><div class="muted">' + (Object.keys(p.daily_targets || {}).length ? Object.keys(p.daily_targets).map(function (k) { return esc(k.replace('_', ' ') + ' ≤ ' + p.daily_targets[k]); }).join(', ') : 'no daily targets') + '</div>' +
-        (rules.length ? rules.map(function (r) { return '<div class="list-item"><span class="badge ' + (r.severity === 'hard' ? 'bad' : 'warn') + '">' + esc(r.severity) + '</span><div class="grow">' + esc(describeRule(r)) + (r.source ? ' <span class="muted">— ' + esc(r.source) + '</span>' : '') + '</div><button class="icon-btn" onclick="DB.remove(\'profile_rules\',\'' + r.id + '\').then(loadAll).then(refresh)">&times;</button></div>'; }).join('') : '<p class="muted">No rules yet.</p>') +
-        '<div class="btn-row"><button class="btn sm" onclick="addRule(\'' + p.id + '\')">+ Rule</button><button class="btn sm ghost" onclick="starterPacks(\'' + p.id + '\')">Starter packs</button><button class="btn sm ghost" onclick="enableSimple(\'' + p.id + '\')">Simple view on this device</button></div></div>';
-    }).join('') + '<div class="btn-row"><button class="btn" onclick="editProfile()">+ Add person</button></div>' +
-    '<h2>Ingredients (' + State.ingredients.length + ')</h2><div class="card"><p class="muted">Canonical names that recipes and pantry share. Nutrition is per 100 g.</p><div class="btn-row"><button class="btn sm ghost" onclick="listIngredients()">Browse / edit</button></div></div>' +
-    '<h2>Store aisle order</h2><div class="card"><p class="muted">The shopping list follows this order so you can walk the store once.</p>' + aisleOrder().map(function (a, i, all) {
-      return '<div class="list-item"><div class="grow">' + esc(a) + '</div><button class="icon-btn" aria-label="Move ' + a + ' up" ' + (i === 0 ? 'disabled' : '') + ' onclick="moveAisle(\'' + a + '\',-1)">&uarr;</button><button class="icon-btn" aria-label="Move ' + a + ' down" ' + (i === all.length - 1 ? 'disabled' : '') + ' onclick="moveAisle(\'' + a + '\',1)">&darr;</button></div>';
-    }).join('') + '</div>' +
-    '<h2>Family AI balance</h2><div class="card"><p id="aiUse" class="muted">Sign in to see this month&rsquo;s AI use.</p></div>' + '<h2>Photo reader</h2><div class="card"><p class="muted">Check how well Snap it reads your own photos before relying on it.</p><div class="btn-row"><button class="btn ghost" onclick="showScreen(\'phototest\')">Photo reader test</button></div></div>' + renderYourData();
+    group('People and alerts',
+      (cloud ? foldRow('set-family', 'heart', 'Family', waiting.length ? esc(waiting.join(', ')) + (waiting.length === 1 ? ' is' : ' are') + ' waiting to join' : 'Who can see and log, and invites', card('Loading...', 'familyBox'), waiting.length > 0) : '') +
+      foldRow('set-diet', 'meal', 'Diet profiles', people || 'Add the person you care for', settingsProfiles()) +
+      (cloud ? foldRow('set-notify', 'alert', 'Notifications', perm === 'denied' ? 'Blocked on this phone' : perm === 'granted' ? 'Doses, readings and refills' : 'Not turned on for this phone', card('Loading...', 'notifyBox')) +
+        foldRow('set-highlights', 'note', 'Highlights from notes', hlOff() ? 'Off for your notes' : 'On for your notes', hlSettingsCard()) : '')) +
+    group('Kitchen',
+      foldRow('set-aisles', 'bag', 'Store aisle order', esc(cap(aisleOrder().slice(0, 3).join(', '))) + ' first', card('<p class="muted">The shopping list follows this order so you can walk the store once.</p>' + aisleOrder().map(function (a, i, all) {
+        return '<div class="list-item"><div class="grow">' + esc(cap(a)) + '</div><button class="icon-btn" aria-label="Move ' + a + ' up" ' + (i === 0 ? 'disabled' : '') + ' onclick="moveAisle(\'' + a + '\',-1)">&uarr;</button><button class="icon-btn" aria-label="Move ' + a + ' down" ' + (i === all.length - 1 ? 'disabled' : '') + ' onclick="moveAisle(\'' + a + '\',1)">&darr;</button></div>';
+      }).join(''))) +
+      foldRow('set-ingredients', 'books', 'Ingredients', State.ingredients.length + ' names and their nutrition', card('<p class="muted">The names that recipes and the pantry share. Nutrition is per 100 g.</p><div class="btn-row"><button class="btn sm ghost" onclick="listIngredients()">Browse or edit</button></div>'))) +
+    group('AI help',
+      foldRow('set-ai', 'chart', 'Family AI balance', 'This month&rsquo;s use', card('<p class="muted">Sign in to see this month&rsquo;s AI use.</p>', 'aiUse')) +
+      foldRow('set-photo', 'camera', 'Photo reader', 'Test it on your own photos', card('<p class="muted">Check how well Snap it reads your own photos before relying on it.</p><div class="btn-row"><button class="btn ghost" onclick="showScreen(\'phototest\')">Photo reader test</button></div>'))) +
+    group('Data and reports', renderYourData(card)) +
+    '<p class="muted app-version">Version ' + TCM_CONFIG.APP_VERSION + '</p>';
+}
+function settingsProfiles() {
+  return '<div class="card">' + State.profiles.map(function (p) {
+    var rules = S.rulesByProfile[p.id] || [], t = p.daily_targets || {};
+    var targets = Object.keys(t).map(function (k) { return cap(k.replace(/_(mg|g)$/, '').replace(/_/g, ' ')) + ' up to ' + t[k] + (/_mg$/.test(k) ? ' mg' : /_g$/.test(k) ? ' g' : ''); }).join(', ');
+    return '<div class="person"><div class="row between"><h3>' + esc(p.person_name) + '</h3><button class="btn sm ghost" onclick="editProfile(\'' + p.id + '\')">Edit</button></div><p class="muted">' + (targets ? 'Each day: ' + esc(targets) : 'No daily targets') + '</p>' +
+      (rules.length ? rules.map(function (r) { return '<div class="list-item"><span class="badge ' + (r.severity === 'hard' ? 'bad' : 'warn') + '">' + (r.severity === 'hard' ? 'Never' : 'Careful') + '</span><div class="grow">' + esc(describeRule(r)) + (r.source ? '<div class="muted">' + esc(r.source) + '</div>' : '') + '</div><button class="icon-btn" aria-label="Remove rule: ' + esc(describeRule(r)) + '" onclick="DB.remove(\'profile_rules\',\'' + r.id + '\').then(loadAll).then(refresh)">&times;</button></div>'; }).join('') : '<p class="muted">No food rules yet.</p>') +
+      '<div class="btn-row"><button class="btn sm" onclick="addRule(\'' + p.id + '\')">+ Rule</button><button class="btn sm ghost" onclick="starterPacks(\'' + p.id + '\')">Starter packs</button></div><p><button class="linkish" onclick="enableSimple(\'' + p.id + '\')">Use the simple view on this device</button></p></div>';
+  }).join('') + '<div class="btn-row"><button class="btn sm ghost" onclick="editProfile()">+ Add person</button></div></div>';
 }
 function connectCloud() {
   try { Sync.saveConfig(document.getElementById('cfgUrl').value, document.getElementById('cfgKey').value); }
