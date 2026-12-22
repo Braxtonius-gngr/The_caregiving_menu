@@ -50,23 +50,24 @@ function renderFile(arg) {
   var empty = section === 'summary' && !(State.records || []).some(function (r) { return !r.deleted && (r.for_profile_id || null) === (pid || null); });
   return head + (empty ? art('empty-file') : '') + body(pid, prof);
 }
-function addBtn(kind, pid, label) { return '<button class="btn sm writer-only" onclick="editRecord(null,\'' + kind + '\',' + (pid ? '\'' + pid + '\'' : 'null') + ')">+ ' + esc(label || RECORD_KINDS[kind].label) + '</button>'; }
+// quiet: a tinted button, for screens where several sit side by side and none is the main step.
+function addBtn(kind, pid, label, quiet) { return '<button class="btn sm' + (quiet ? ' ghost' : '') + ' writer-only" onclick="editRecord(null,\'' + kind + '\',' + (pid ? '\'' + pid + '\'' : 'null') + ')">+ ' + esc(label || RECORD_KINDS[kind].label) + '</button>'; }
 function recordCard(r, sub, extra) {
   var files = extraPhotosOf(r.id).length;
-  return '<div class="card rec tappable" role="button" tabindex="0" onclick="editRecord(\'' + r.id + '\')" onkeydown="if(event.key===\'Enter\')this.click()"><b>' + esc(r.title || RECORD_KINDS[r.kind].label) + '</b>' + (sub ? ' <span class="muted">' + sub + '</span>' : '') +
-    (extra ? '<div class="muted">' + extra + '</div>' : '') + (files ? '<div class="muted">' + icon('clip') + ' ' + files + ' file' + (files === 1 ? '' : 's') + '</div>' : '') + '</div>';
+  return '<div class="card rec tappable" role="button" tabindex="0" onclick="editRecord(\'' + r.id + '\')" onkeydown="if(event.key===\'Enter\')this.click()"><div class="grow"><b>' + esc(r.title || RECORD_KINDS[r.kind].label) + '</b>' + (sub ? '<div class="muted">' + sub + '</div>' : '') +
+    (extra ? '<div class="muted">' + extra + '</div>' : '') + (files ? '<div class="muted">' + icon('clip') + ' ' + files + ' file' + (files === 1 ? '' : 's') + '</div>' : '') + '</div>' + icon('chev') + '</div>';
 }
 
 /* ---------- sections ---------- */
 function fileSummary(pid, prof) {
   var group = function (kind, heading, sub) {
     var rs = recordsOf(pid, [kind]).sort(function (a, b) { return (a.title || '').localeCompare(b.title || ''); });
-    return '<div class="row between"><h2>' + heading + '</h2>' + addBtn(kind, pid) + '</div>' +
+    return '<div class="row between"><h2>' + heading + '</h2>' + addBtn(kind, pid, null, true) + '</div>' +
       (rs.length ? rs.map(function (r) { return recordCard(r, sub(r)); }).join('') : '<p class="muted">None recorded.</p>');
   };
   var f = function (r, k) { return esc((r.fields || {})[k] || ''); };
   var next = nextAppointment(pid);
-  return (next ? '<div class="note"><b>Next appointment:</b> ' + esc(fmtWhen(next.when, true)) + ' · ' + esc(next.with) + '</div>' : '') +
+  return (next ? '<div class="card appt"><span class="ico-dot">' + icon('calendar') + '</span><div class="grow"><span class="muted">Next appointment</span><b>' + esc(plainDay(localDay(next.when))) + ' at ' + esc(localTime(next.when)) + '</b><span>' + esc(next.with) + '</span></div></div>' : '') +
     group('allergy', 'Allergies', function (r) { return [f(r, 'reaction'), f(r, 'severity')].filter(Boolean).join(' · '); }).replace('<p class="muted">None recorded.</p>', allergyAsk(pid)) +
     group('condition', 'Conditions', function (r) { return f(r, 'since') ? 'since ' + f(r, 'since') : ''; }).replace('<p class="muted">None recorded.</p>', '<p class="muted">None recorded yet. Add the main ones (heart, kidney, diabetes, memory...) so a hospital or a new nurse sees them first.</p>') +
     group('medication', 'Medicines', function (r) { return [f(r, 'dose'), esc(Logic.medGive(r.fields)), esc(slotsText(r)), f(r, 'purpose'), r.fields && r.fields.stop && r.fields.stop < careToday() ? 'stopped' : ''].filter(Boolean).join(' · '); }) +

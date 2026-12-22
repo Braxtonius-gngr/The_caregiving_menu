@@ -325,8 +325,6 @@ button.check:active { transform: scale(.92); }
 .tile-stat .v small { font-size: var(--fs-caption); font-weight: 600; color: var(--text-muted); margin-left: 2px; }
 .tile-stat .s { font-size: var(--fs-caption); color: var(--text-muted); display: block; }
 .capture { display: flex; gap: var(--space-3); margin-top: var(--space-5); }
-.capture .btn { flex: 1; min-height: 56px; }
-.capture .btn.icon { flex: none; width: 56px; padding: 0; background: var(--surface-card); color: var(--action-text); box-shadow: var(--elevation-1); }
 .quiet-row { display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: center; margin-top: var(--space-4); }
 .legal-foot { margin-top: var(--space-6); }
 
@@ -535,3 +533,105 @@ details.sumrow > .card:last-child { border-radius: 0 0 var(--radius-l) var(--rad
 .rec-live { font-size: 1.15rem; display: flex; align-items: center; gap: 8px; }
 .rec-banner { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; border: 2px solid var(--danger, #c0392b); }
 .audio-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 100%; height: 100%; font-size: .8rem; }
+
+/* ---------- Clearer Today, Diary, File and Daily meds (P-029) ----------
+ * One main thing per screen. Buttons say their word, the numbers people look for are big, and
+ * lists of like things sit in one card instead of a box each. */
+.today-line { margin-top: var(--space-2); }
+.today-date { margin: 0; font-size: var(--fs-title); letter-spacing: -.01em; }
+.today-line .today-sub { margin: 0; }
+.today-catch { flex: none; }
+
+/* The day's doses, a piece each. */
+.dose-bar { display: flex; gap: var(--space-1); margin: var(--space-3) 0 var(--space-2); }
+.dose-bar span { flex: 1; height: 8px; border-radius: var(--radius-full); background: color-mix(in srgb, var(--action) 16%, transparent); }
+.dose-bar .db-given { background: var(--action); }
+.dose-bar .db-skipped { background: var(--text-muted); opacity: .55; }
+.dose-bar .db-due { background: color-mix(in srgb, var(--action) 16%, transparent); box-shadow: inset 0 0 0 2px var(--action); }
+.dose-bar .db-overdue { background: var(--status-bad); }
+.next .btn-row { gap: var(--space-2) var(--space-4); }
+.next .btn.ghost { background: var(--surface-card); }
+
+/* Square buttons with their word underneath. */
+.capture { gap: var(--space-2); }
+.cap-btn { flex: 1 1 0; min-width: 0; min-height: 80px; padding: var(--space-3) var(--space-1); border: 0; border-radius: var(--radius-m); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-1); background: var(--surface-card); color: var(--text); box-shadow: var(--elevation-1); font: inherit; font-size: var(--fs-caption); font-weight: 650; cursor: pointer; transition: transform var(--dur-tap) var(--ease-settle); }
+.cap-btn:active { transform: scale(.96); }
+.cap-pic { height: 28px; display: grid; place-items: center; color: var(--action-text); }
+.cap-pic .ico { width: 26px; height: 26px; vertical-align: 0; }
+.cap-pic .rec-dot { width: 18px; height: 18px; }
+.cap-btn.main { background: var(--action); color: var(--text-on-action); box-shadow: none; }
+.cap-btn.main .cap-pic { color: inherit; }
+.cap-btn:focus-visible, .link-row:focus-visible, .tile-stat:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }
+
+/* Key numbers. */
+.tiles { gap: var(--space-2); margin-top: var(--space-4); }
+.tile-stat { padding: var(--space-3); display: flex; flex-direction: column; justify-content: flex-start; }
+.tile-stat .v { font-size: 22px; margin: 2px 0; }
+.tile-stat .bar { display: block; height: 6px; margin: 2px 0 var(--space-1); border-radius: var(--radius-full); overflow: hidden; background: color-mix(in srgb, var(--action) 16%, transparent); }
+.tile-stat .bar > span { display: block; height: 100%; background: var(--action); }
+.tile-stat .bar.over > span { background: var(--status-bad); }
+.tile-stat.old .v { color: var(--text-muted); font-weight: 600; }
+.tile-stat.flagged { background: var(--status-bad-bg); box-shadow: inset 0 0 0 1.5px var(--status-bad-fg); }
+.tile-stat.flagged .v, .tile-stat.flagged .v small, .tile-stat.flagged .k, .tile-stat.flagged .s { color: var(--status-bad-fg); }
+@media (max-width: 359px) {
+  .today-catch .ico { display: none; }
+  .fluid-card .fluid-nums > div { padding-left: var(--space-2); padding-right: var(--space-2); }
+  .topbar h1 { font-size: 26px; }
+}
+@media (max-width: 359px) { .tiles { grid-template-columns: repeat(2, 1fr); } .tiles > :first-child { grid-column: 1 / -1; } }
+
+/* Folded rows and links read as one list. */
+.fold-group, .link-list, .log-list { background: var(--surface-card); border-radius: var(--radius-m); box-shadow: var(--elevation-1); margin: var(--space-4) 0; overflow: hidden; }
+.fold-group > details.sumrow { background: none; box-shadow: none; border-radius: 0; margin: 0; }
+.fold-group > details.sumrow + details.sumrow { border-top: 1px solid var(--divider); }
+.fold-group > details.sumrow > summary, .fold-group > details.sumrow > .card:last-child { border-radius: 0; }
+.fold-group > details.sumrow > summary:focus-visible, .link-list .link-row:focus-visible { outline-offset: -3px; border-radius: var(--radius-m); }
+.fold-group > details.sumrow { scroll-margin-top: 90px; }
+.link-row { width: 100%; min-height: 60px; display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-4); border: 0; background: none; color: var(--text); font: inherit; font-weight: 650; text-align: left; cursor: pointer; }
+.link-row + .link-row { border-top: 1px solid var(--divider); }
+.link-row > .ico:last-child { width: 20px; height: 20px; color: var(--text-muted); }
+@media (min-width: 1100px) {
+  /* Two columns on a wide screen: each area is its own card again. */
+  .fold-group { display: contents; }
+  .today-cols { margin-top: var(--space-4); }
+  .fold-group > details.sumrow { display: inline-block; width: 100%; background: var(--surface-card); border-radius: var(--radius-m); box-shadow: var(--elevation-1); margin: 0 0 var(--space-4); }
+  .fold-group > details.sumrow + details.sumrow { border-top: 0; }
+}
+.legal-list { display: flex; flex-wrap: wrap; gap: 0 var(--space-5); }
+
+/* A heading with a button beside it lines up on one line. */
+.row.between:has(> h2) { margin: var(--space-6) 0 var(--space-3); }
+.screen > .row.between:first-child { margin-top: var(--space-2); }
+.row.between > h2 { margin: 0; }
+.row.between > .btn, .row.between > span { flex: none; }
+.seg + .btn-row + .row.between:has(> h2) { margin-top: var(--space-5); }
+
+/* Diary: step through days, one list for the day. */
+.day-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--space-3); }
+.day-nav .round-btn { border: 0; cursor: pointer; }
+.day-nav b { font-size: var(--fs-title); letter-spacing: -.01em; }
+.day-nav .back .ico { transform: scaleX(-1); }
+.log-list > .card { margin: 0; border-radius: 0; box-shadow: none; background: none; align-items: flex-start; }
+.log-list > .card + .card { border-top: 1px solid var(--divider); }
+
+/* File: a record is its name with the details under it. */
+.card.rec { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--card-pad); min-height: var(--tap-min); }
+.card.rec > .grow { min-width: 0; }
+.card.rec > .ico:last-child { width: 20px; height: 20px; flex: none; color: var(--text-muted); }
+.card.appt { display: flex; align-items: center; gap: var(--space-4); background: var(--surface-accent); box-shadow: none; }
+.card.appt .ico-dot { background: var(--surface-card); }
+.card.appt .grow { display: flex; flex-direction: column; min-width: 0; }
+
+/* Daily meds: a card per time of day. */
+.dose-group { padding-bottom: var(--space-2); margin: var(--space-3) 0; }
+.dose-group > h3 { margin: 0 0 var(--space-1); }
+.week-card { padding-top: var(--space-2); padding-bottom: var(--space-3); }
+.week-card > .muted { margin: var(--space-2) 0 0; }
+.med-week tr:last-child td { border-bottom: 0; }
+.med-week td:first-child .muted { display: block; font-size: var(--fs-caption); }
+.med-week td.ok { color: var(--status-ok-fg); font-weight: 700; }
+.tips { background: var(--surface-sunken); box-shadow: none; }
+.tips h3 { margin: 0; }
+.tips ul { margin: var(--space-2) 0 0; padding-left: 1.2em; }
+.tips li + li { margin-top: var(--space-2); }
+.fold-group > details.sumrow > summary .muted { white-space: normal; }
