@@ -1,5 +1,5 @@
 /* Service worker: cache the app shell, network-first for everything else. */
-var CACHE = 'tcm-shell-v74';
+var CACHE = 'tcm-shell-v75';
 var CDN = 'https://cdn.jsdelivr.net/npm/';
 var SHELL = [
   './',
