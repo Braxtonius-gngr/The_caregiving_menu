@@ -18,14 +18,15 @@ function helpLink(topic, text) { return '<button class="linkish" onclick="showSc
 
 function renderHome(arg) {
   var pid = todayPid(arg), day = careToday(), prof = State.profiles.find(function (p) { return p.id === pid; });
-  var html = profileSwitcher();
+  // One person: the line under the date already names them, so no switcher row.
+  var html = State.profiles.length > 1 || !prof ? profileSwitcher() : '';
   if (!prof) return html + welcomeCard() + legalFooter();
   var entries = fluidEntriesFor(pid, day), plan = planFor(pid, day);
   // Overdue doses show once, in the Next up panel (it turns into an alert); the red card keeps the other alerts.
   var flags = attentionItems(pid, day, entries, plan).filter(function (f) { return !f.dose; });
   var urgent = flags.filter(function (f) { return f.urgent; }), worth = flags.filter(function (f) { return !f.urgent; });
   var item = function (f) { return '<div class="list-item"><div class="grow">' + f.text + '</div>' + (f.action || '') + '</div>'; };
-  html += '<div class="row between today-line"><p class="today-sub">' + esc(dayLabel(day)) + ' · Caring for ' + esc(prof.person_name) + '</p>' + catchUpLink(pid) + '</div>';
+  html += '<div class="row between today-line"><div class="grow"><h2 class="today-date">' + esc(plainDay(day)) + '</h2><p class="today-sub">Caring for ' + esc(prof.person_name) + '</p></div>' + catchUpLink(pid) + '</div>';
   html += eraseBanner() + gettingStarted(pid);
   // One alarm colour: red only for what crossed a number the care team gave; trends, refills and reminders are amber.
   if (urgent.length) html += '<div class="card attention" role="alert"><h3>' + icon('alert') + ' Needs attention</h3>' + urgent.map(item).join('') + '</div>';
@@ -33,11 +34,12 @@ function renderHome(arg) {
   html += recBanner() + hlTodayCard(pid);
   html += todayMeds(pid, day, plan);
   html += captureRow(pid);
+  html += glanceTiles(pid, day, entries);
   // Below the urgent part, a wide screen shows the rest in two columns (one column on a phone, same order).
   html += '<div class="today-cols">';
   html += todayChecks(pid);
   html += todayExercises(pid);
-  html += foldRows(pid, day, prof, entries, urgent.length > 0);
+  html += '<div class="fold-group">' + foldRows(pid, day, prof, entries, urgent.length > 0) + '</div>';
   html += '</div>';
   return html + legalFooter();
 }
@@ -47,14 +49,21 @@ function renderHome(arg) {
  * care-team number. */
 function foldOpen(key) { try { return localStorage.getItem('tcm-fold:' + key) === '1'; } catch (e) { return false; } }
 function foldSave(el) { try { localStorage.setItem('tcm-fold:' + el.getAttribute('data-fold'), el.open ? '1' : '0'); } catch (e) {} }
+// Opens a folded row and brings it into view (the number tiles lead here).
+function openFold(key) {
+  var el = document.querySelector('[data-fold="' + key + '"]'); if (!el) return;
+  el.open = true;
+  el.scrollIntoView({ behavior: FX.still() ? 'auto' : 'smooth', block: 'start' });
+  el.querySelector('summary').focus({ preventScroll: true });
+}
 function foldRow(key, ico, title, summary, inner, force) {
   return '<details class="sumrow' + (force ? ' flagged' : '') + '" data-fold="' + key + '"' + (force || foldOpen(key) ? ' open' : '') + ' ontoggle="foldSave(this)">' +
     '<summary><span class="sr-ico">' + icon(ico) + '</span><span class="grow"><b>' + title + '</b><span class="muted">' + summary + '</span></span>' + (force ? '<span class="dot-flag" aria-label="Needs attention"></span>' : '') + icon('chev') + '</summary>' + inner + '</details>';
 }
 function foldRows(pid, day, prof, entries, urgentNow) {
-  var b = Logic.fluidBalance(entries), w = Logic.weightChange(State.measurements || [], pid, day, dayStart());
-  var bp = latestVital(pid, 'blood_pressure'), bpToday = bp && careDayOf(bp.taken_at) === day;
-  var readSum = [shortOz(b.inMl) + ' in', shortOz(b.outMl) + ' out', bpToday ? 'BP ' + vitalText(bp) : '', w ? (Math.round(w.lb * 10) / 10) + ' lb' : ''].filter(Boolean).join(' · ');
+  var b = Logic.fluidBalance(entries);
+  // Fluid in, blood pressure and weight are in the tiles above, so this line says what else is inside.
+  var readSum = shortOz(b.outMl) + ' out · all vitals';
   var up = Logic.upcoming(State.records.filter(function (r) { return (r.for_profile_id || null) === (pid || null); }), day, 14, localDay)[0];
   var upSum = up ? esc(up.title) + ', ' + (up.inDays === 0 ? 'today' : up.inDays === 1 ? 'tomorrow' : new Date(up.day + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short' })) : 'Nothing in the next 2 weeks';
   var ps = patternsFor(pid).filter(function (p) { return p.enough; }), drafts = recordsOf(pid, ['plan']).filter(function (r) { return (r.fields || {}).status === 'draft'; });
@@ -66,13 +75,33 @@ function foldRows(pid, day, prof, entries, urgentNow) {
     foldRow('insights', 'chart', 'Insights', inSum, todayInsights(pid)) +
     foldRow('meals', 'meal', 'Meal thoughts', mealSum, todayMeals(pid, prof, entries));
 }
-function catchUpLink(pid) { return '<button class="linkish today-catch" onclick="showScreen(\'handoff\',{pid:' + pidArg(pid) + '})">' + icon('wave') + ' Catch me up</button>'; }
+/* ---------- key numbers ----------
+ * Three numbers a caregiver looks for first. Each says when it was taken; one from an earlier day is
+ * greyed and dated, so it can't pass for today's. Red only for a number the care team gave. */
+function glanceTiles(pid, day, entries) {
+  var cs = careSettingsOf(pid), b = Logic.fluidBalance(entries), limit = +cs.fluid_limit_ml || 0;
+  var tile = function (label, value, unit, sub, o) {
+    return '<button class="tile-stat' + (o.flag ? ' flagged' : '') + (o.old ? ' old' : '') + '" onclick="openFold(\'readings\')"><span class="k">' + label + '</span><span class="v">' + value + (unit ? ' <small>' + unit + '</small>' : '') + '</span>' +
+      (o.pct == null ? '' : '<span class="bar' + (o.flag ? ' over' : '') + '" aria-hidden="true"><span style="width:' + o.pct + '%"></span></span>') + '<span class="s">' + sub + '</span></button>';
+  };
+  var dated = function (d) { return new Date(d + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); };
+  var over = limit && b.inMl > limit, oz = shortOz(b.inMl).split(' ');
+  var html = tile('Fluid in', oz[0], oz.slice(1).join(' '), limit ? (over ? 'over ' : 'of ') + shortOz(limit) : 'so far today', { flag: over, pct: limit ? Math.min(100, Math.round(b.inMl / limit * 100)) : null });
+  var bp = latestVital(pid, 'blood_pressure'), bpToday = bp && careDayOf(bp.taken_at) === day;
+  var bpFlag = bpToday && (Logic.vitalFlags(bp, cs).length > 0 || bp.rhythm === 'afib' || bp.rhythm === 'irregular');
+  html += tile('BP', bp ? esc(vitalText(bp)) : '&ndash;', '', bp ? (bpToday ? (bpFlag ? 'check, ' : 'at ') + esc(localTime(bp.taken_at)) : esc(dated(careDayOf(bp.taken_at)))) : 'none yet', { flag: bpFlag, old: !bpToday });
+  var w = Logic.weightChange(State.measurements || [], pid, day, dayStart()), last = Logic.standardWeights(State.measurements || [], pid, dayStart())[0];
+  var lb = w || last, wFlag = w && Logic.weightFlags(w, cs).length > 0;
+  html += tile('Weight', lb ? Math.round(lb.lb * 10) / 10 : '&ndash;', lb ? 'lb' : '', w ? (wFlag ? 'check, ' : '') + (w.sincePrev != null ? (w.sincePrev >= 0 ? '+' : '&minus;') + Math.abs(w.sincePrev).toFixed(1) + ' lb' : 'today') : last ? esc(dated(last.day)) : 'none yet', { flag: wFlag, old: !w });
+  return '<div class="tiles">' + html + '</div>';
+}
+function catchUpLink(pid) { return '<button class="btn sm ghost today-catch" onclick="showScreen(\'handoff\',{pid:' + pidArg(pid) + '})">' + icon('wave') + ' Catch me up</button>'; }
+// A square button with its word under the picture (Today's capture row, the Diary's log row).
+function capBtn(pic, word, act, hint, main) { return '<button class="cap-btn' + (main ? ' main' : '') + '" onclick="' + act + '"' + (hint ? ' aria-label="' + hint + '" title="' + hint + '"' : '') + '><span class="cap-pic">' + pic + '</span>' + word + '</button>'; }
 // Snap a photo is the main way in; voice and the visit scribe sit beside it.
 function captureRow(pid) {
-  return '<div class="capture writer-only"><button class="btn" onclick="snapIt(' + pidArg(pid) + ')">' + icon('camera') + ' Snap it</button>' +
-    '<button class="btn icon" onclick="sayIt(' + pidArg(pid) + ')" aria-label="Say it" title="Say it">' + icon('mic') + '</button>' +
-    '<button class="btn icon" onclick="scribeIt(' + pidArg(pid) + ')" aria-label="Scribe a visit" title="Scribe a visit">' + icon('note') + '</button>' +
-    '<button class="btn icon rec-btn" onclick="recordIt(' + pidArg(pid) + ')" aria-label="Record a conversation" title="Record a conversation"><span class="rec-dot" aria-hidden="true"></span></button></div>';
+  return '<div class="capture writer-only">' + capBtn(icon('camera'), 'Snap it', 'snapIt(' + pidArg(pid) + ')', 'Snap it: take a photo', true) + capBtn(icon('mic'), 'Say it', 'sayIt(' + pidArg(pid) + ')', 'Say it: talk instead of typing') +
+    capBtn(icon('note'), 'Scribe', 'scribeIt(' + pidArg(pid) + ')', 'Scribe a visit') + capBtn('<span class="rec-dot" aria-hidden="true"></span>', 'Record', 'recordIt(' + pidArg(pid) + ')', 'Record a conversation') + '</div>';
 }
 
 /* ---------- needs attention ---------- */
@@ -137,7 +166,7 @@ function careStay(pid) { return Logic.stayOpen(careStays(pid)); }
 function planFor(pid, day) { return Logic.medPlan(medsOf(pid), dosesOf(pid), day, careHourNow(), careStays(pid), dayStart()); }
 function localStamp(iso) { return localDay(iso) + 'T' + localTime(iso); }
 function plainDay(day) { return new Date(day + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' }); }
-function careStartBtn(pid) { return '<button class="btn sm ghost writer-only" onclick="careSheet(' + pidArg(pid) + ')">' + icon('heart') + ' In care elsewhere?</button>'; }
+function careStartBtn(pid) { return '<button class="linkish writer-only" onclick="careSheet(' + pidArg(pid) + ')">In care elsewhere?</button>'; }
 function underCareCard(pid, stay) {
   var prof = State.profiles.find(function (p) { return p.id === pid; }) || {}, name = esc(prof.person_name || 'your person');
   var day = careToday(), dueHome = stay.until && stay.until <= day, a = pidArg(pid);
@@ -239,8 +268,13 @@ function todayMeds(pid, day, plan) {
     : '<div class="when"><span>Medicines</span>' + count + '</div><div class="what">' + (plan.length ? 'Nothing due right now' : 'No scheduled doses today') + '</div>';
   // Every dose of the day marked: a calm picture of water at sunrise.
   var allDone = plan.length && done === plan.length ? art('all-done', 'small') : '';
-  return '<div class="next' + (late.length ? ' urgent" role="alert' : '') + '">' + head + allDone + (show.length ? scrollList(show.map(function (p) { return nextDoseRow(p, pid); }), 5) : '') +
+  return '<div class="next' + (late.length ? ' urgent" role="alert' : '') + '">' + head + doseBar(plan) + allDone + (show.length ? scrollList(show.map(function (p) { return nextDoseRow(p, pid); }), 5) : '') +
     '<div class="btn-row"><button class="btn sm ghost" onclick="showScreen(\'meds\',{pid:' + pidArg(pid) + '})">All meds today</button>' + careStartBtn(pid) + '</div></div>';
+}
+// The day's doses as one bar, a piece per dose in the order they come. The count beside the heading says the same in words.
+function doseBar(plan) {
+  if (plan.length < 2) return '';
+  return '<div class="dose-bar" aria-hidden="true">' + plan.map(function (p) { return '<span class="db-' + (p.state === 'refused' ? 'skipped' : p.state) + '"></span>'; }).join('') + '</div>';
 }
 var DOSE_TAG = { due: '<span class="badge warn">Due now</span>', overdue: '<span class="badge bad">Overdue</span>' };
 // One medicine in Next up: tap the circle to mark it given (the tick draws, then the list updates; Undo is in the toast).
@@ -354,23 +388,24 @@ function renderMeds(arg) {
   var active = meds.filter(function (m) { return Logic.medActive(m, day); }).sort(function (a, b) { return (a.title || '').localeCompare(b.title || ''); });
   var prn = active.filter(function (m) { return Logic.medSlots(m).indexOf('prn') >= 0; });
   var html = State.profiles.length < 2 ? '' : '<div class="chips">' + State.profiles.map(function (p) { return '<span class="chip' + (p.id === pid ? ' on' : '') + '" onclick="S.filePid=\'' + p.id + '\';showScreen(\'meds\',{pid:\'' + p.id + '\'})">' + esc(p.person_name) + '</span>'; }).join('') + '</div>';
-  html += '<div class="row between"><h2>' + esc(dayLabel(day)) + '</h2>' + addBtn('medication', pid) + '</div>';
+  html += '<div class="row between"><h2>' + esc(dayLabel(day)) + '</h2>' + addBtn('medication', pid, null, active.length) + '</div>';
   if (!active.length) html += '<p class="muted">No medicines yet. Add each one with its dose and when it is given; the app then lists what is due each day. ' + helpLink('meds') + '</p>';
   if (away) html += underCareCard(pid, away);
   ['morning', 'noon', 'evening', 'bedtime'].forEach(function (slot) {
     var rows = away ? [] : plan.filter(function (p) { return p.slot === slot; });
-    if (rows.length) html += '<h3>' + esc(slotName(slot)) + '</h3>' + rows.map(function (p) { return doseRow(p, pid); }).join('');
+    if (rows.length) html += '<div class="card dose-group"><h3>' + esc(slotName(slot)) + '</h3>' + rows.map(function (p) { return doseRow(p, pid); }).join('') + '</div>';
   });
-  if (prn.length && !away) html += '<h3>Only when needed</h3>' + prn.map(function (m) {
+  if (prn.length && !away) html += '<div class="card dose-group"><h3>Only when needed</h3>' + prn.map(function (m) {
     var given = Logic.prnDoses(doses, m.id, day);
     return '<div class="list-item"><div class="grow tappable" onclick="aboutMed(\'' + m.id + '\')"><b>' + esc(m.title) + '</b> <span class="muted">' + esc((m.fields || {}).dose || '') + '</span><div class="muted">' + (given.length ? 'Given today: ' + given.map(function (d) { return '<span class="tappable" onclick="event.stopPropagation();editDose(\'' + d.id + '\')">' + esc(localTime(d.occurred_at) + (d.fields.amount ? ' (' + d.fields.amount + ')' : '')) + '</span>'; }).join(', ') : 'Not given today') + '</div></div><button class="btn sm writer-only" onclick="doseSheet(\'' + m.id + '\',\'prn\',' + pidArg(pid) + ')">Gave a dose</button></div>';
-  }).join('');
+  }).join('') + '</div>';
   html += medWeek(pid, meds, doses, day);
   html += '<h2>Medicines</h2>' + (active.length ? active.map(function (m) { var f = m.fields || {}; return recordCard(m, esc([f.dose, slotsText(m)].filter(Boolean).join(' · ')), esc([f.purpose, f.refill_on ? 'refill ' + f.refill_on : ''].filter(Boolean).join(' · '))); }).join('') : '');
   var stopped = meds.filter(function (m) { return !Logic.medActive(m, day); });
   if (stopped.length) html += '<details><summary class="muted">Stopped or not started (' + stopped.length + ')</summary>' + stopped.map(function (m) { return recordCard(m, esc([(m.fields || {}).start ? 'from ' + m.fields.start : '', (m.fields || {}).stop ? 'stopped ' + m.fields.stop : ''].filter(Boolean).join(' · '))); }).join('') + '</details>';
-  html += '<div class="note">' + MED_PROMPTS.map(esc).join('<br>') + '</div>';
-  html += '<div class="btn-row">' + (away ? '' : careStartBtn(pid)) + '<button class="btn ghost" onclick="showScreen(\'timing\',{pid:' + pidArg(pid) + '})">Timing review</button><button class="btn ghost" onclick="showScreen(\'plans\',{pid:' + pidArg(pid) + '})">Pharmacist questions</button><button class="btn ghost" onclick="printExport(' + pidArg(pid) + ')">Print med list and file</button></div>';
+  html += '<div class="card tips"><h3>Good to know</h3><ul>' + MED_PROMPTS.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul></div>';
+  var link = function (ico, label, act) { return '<button class="link-row" onclick="' + act + '"><span class="sr-ico">' + icon(ico) + '</span><span class="grow">' + label + '</span>' + icon('chev') + '</button>'; };
+  html += '<div class="link-list">' + link('calendar', 'Timing review', 'showScreen(\'timing\',{pid:' + pidArg(pid) + '})') + link('question', 'Pharmacist questions', 'showScreen(\'plans\',{pid:' + pidArg(pid) + '})') + link('doc', 'Print med list and file', 'printExport(' + pidArg(pid) + ')') + '</div>' + (away ? '' : '<p>' + careStartBtn(pid) + '</p>');
   return html;
 }
 // Seven days, one row per scheduled dose: ✓ given, – skipped/refused, ♥ in care elsewhere, blank not marked.
@@ -378,17 +413,17 @@ function medWeek(pid, meds, doses, day) {
   var stays = careStays(pid), anyStay = false;
   var days = []; for (var i = 6; i >= 0; i--) days.push(shiftDay(day, -i));
   var rows = [];
-  meds.forEach(function (m) { Logic.medSlots(m).filter(function (s) { return s !== 'prn'; }).forEach(function (slot) { if (days.some(function (d) { return Logic.medActive(m, d); })) rows.push({ m: m, slot: slot }); }); });
+  meds.slice().sort(function (a, b) { return (a.title || '').localeCompare(b.title || ''); }).forEach(function (m) { Logic.medSlots(m).filter(function (s) { return s !== 'prn'; }).forEach(function (slot) { if (days.some(function (d) { return Logic.medActive(m, d); })) rows.push({ m: m, slot: slot }); }); });
   if (!rows.length) return '';
   var cell = function (m, slot, d) {
     if (!Logic.medActive(m, d)) return '<td class="muted">·</td>';
     var x = Logic.doseFor(doses, m.id, d, slot), st = x ? null : Logic.stayAt(stays, d, Logic.slotHour(m, slot), dayStart());
     if (st) { anyStay = true; return '<td class="covered" title="in care at ' + esc(st.org) + '">&hearts;</td>'; }
-    return '<td title=""' + esc(x ? x.fields.status : 'not marked') + '">' + (!x ? '' : x.fields.status === 'given' ? '&#10003;' : '&ndash;') + '</td>';
+    return '<td' + (x && x.fields.status === 'given' ? ' class="ok"' : '') + ' title="' + esc(x ? x.fields.status : 'not marked') + '">' + (!x ? '' : x.fields.status === 'given' ? '&#10003;' : '&ndash;') + '</td>';
   };
   var body = rows.map(function (r) { return '<tr><td>' + esc(r.m.title) + ' <span class="muted">' + esc(slotName(r.slot).toLowerCase()) + '</span></td>' + days.map(function (d) { return cell(r.m, r.slot, d); }).join('') + '</tr>'; }).join('');
-  return '<h2>Last 7 days</h2><div class="table-wrap"><table class="io-table med-week"><tr><th></th>' + days.map(function (d) { return '<th>' + esc(new Date(d + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'narrow' })) + '</th>'; }).join('') + '</tr>' + body +
-    '</table></div><p class="muted">&#10003; given · &ndash; skipped or refused' + (anyStay ? ' · &hearts; in care elsewhere' : '') + ' · blank: not marked</p>';
+  return '<h2>Last 7 days</h2><div class="card week-card"><div class="table-wrap"><table class="io-table med-week"><tr><th></th>' + days.map(function (d) { return '<th>' + esc(new Date(d + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'narrow' })) + '</th>'; }).join('') + '</tr>' + body +
+    '</table></div><p class="muted">&#10003; given · &ndash; skipped or refused' + (anyStay ? ' · &hearts; in care elsewhere' : '') + ' · blank: not marked</p></div>';
 }
 
 /* ---------- vitals ---------- */
@@ -503,7 +538,7 @@ function moreMealIdeas(pid) {
 var HELP = [
   ['start', 'Getting started', ['Settings &rarr; Diet profiles: add the person you care for. Add the limits from the care team (fluid limit, weight alert) under Edit.', 'Settings &rarr; Family: invite family. You approve each person and pick what they can do.', 'Today is the home page: it shows what needs attention, meds, fluid, vitals, what is coming up, and meal ideas.']],
   ['drink', 'Log a drink', ['Tap <b>Add</b>, then <b>Log a drink</b>. Pick the amount (oz, mL, cups) and save.', 'Soup, Jell-O, ice cream and ice chips count as fluid too: when you log them as food, fill in the fluid box (the app suggests an amount).']],
-  ['output', 'Log urine with the hat', ['Diary &rarr; <b>Log output</b>. Read the number on the hat at eye level, pick the colour, tick clots if you see any, and save.', 'Logged it as a drink by mistake? Open the entry and tap <b>This was output, not a drink</b>.', 'Pink, red, cola-coloured urine or clots show in <b>Needs attention</b>.']],
+  ['output', 'Log urine with the hat', ['Diary &rarr; <b>Output</b>. Read the number on the hat at eye level, pick the colour, tick clots if you see any, and save.', 'Logged it as a drink by mistake? Open the entry and tap <b>This was output, not a drink</b>.', 'Pink, red, cola-coloured urine or clots show in <b>Needs attention</b>.']],
   ['weight', 'Morning weight', ['Every morning: after peeing, before eating or drinking, same scale, similar clothes.', 'Today &rarr; Vitals &rarr; <b>Log weight</b>, keep the "Morning" box ticked. Only morning weights are compared day to day.']],
   ['meds', 'Give and record meds', ['First, add each medicine: File &rarr; Summary &rarr; <b>+ Medicine</b>. Type the dose, tap when it is given (morning, midday, evening, bedtime, or only when needed), and save.', 'When you save, the app checks a few things: a time of day is picked, the times match the words ("twice a day" with only morning picked gets a one-tap fix), "2 tablets" at two times of day means two each time or two in total, and the medicine is not already saved under another name. You can always tap <b>Save it as it is</b>.', 'Tap <b>Fill from the FDA label</b> to copy the official label (how to take it, side effects). Change any of it to what the doctor or pharmacist said; your words are what the app shows.', 'Each day, Today &rarr; Meds shows what is due. Tap <b>Given</b> once it is taken, or <b>Not given</b> with a reason. Everyone in the family sees who gave it and when.', 'In hospital, rehab or respite? Tap <b>In care elsewhere?</b> under the medicines and type where. Reminders rest and nothing shows as missed while their team gives the medicines; those days are saved as covered. Tap <b>Back home</b> when the stay ends.', 'Given at a different time, or a different amount (half a tablet, a sliding-scale dose)? Tap <b>Edit</b> on that row and change the time or amount. For "only when needed" medicines, <b>Gave a dose</b> asks for both.', 'If a medicine is taken at a set time, open the medicine, tap <b>Edit</b>, and type the time under each slot. It then shows as due an hour before and overdue two hours after.', 'Marked the wrong one? Tap <b>Undo</b> on that row.']],
   ['vitals', 'Blood pressure, pulse and AFib', ['Today &rarr; Vitals &rarr; <b>Log BP, sugar, oxygen...</b>. Type the top and bottom numbers and the pulse.', 'If the cuff shows a heart symbol with waves, "IHB" or "AFib", tap <b>Irregular heartbeat</b> or <b>AFib</b> to match what the screen showed. It then shows in <b>Needs attention</b> for the day.', 'The symbol on the cuff is a hint, not a diagnosis. Tell the care team, especially if it is new. Chest pain, fainting or trouble breathing: call 911.']],
