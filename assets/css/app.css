@@ -635,3 +635,47 @@ details.sumrow > .card:last-child { border-radius: 0 0 var(--radius-l) var(--rad
 .tips ul { margin: var(--space-2) 0 0; padding-left: 1.2em; }
 .tips li + li { margin-top: var(--space-2); }
 .fold-group > details.sumrow > summary .muted { white-space: normal; }
+
+/* ---------- Kitchen and Settings to match (P-030) ---------- */
+.next.tonight .photo-thumb { width: 72px; height: 72px; border-radius: var(--radius-m); flex: none; }
+.next.tonight .grow { min-width: 0; }
+.why { list-style: none; margin: var(--space-3) 0 0; padding: 0; display: grid; gap: var(--space-1); }
+.why .ico, .have-line .ico { width: 18px; height: 18px; vertical-align: -3px; color: var(--status-ok-fg); }
+.have-line { display: block; font-size: var(--fs-caption); }
+.have-line.all { color: var(--status-ok-fg); font-weight: 650; }
+.rec-badges { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); margin-top: var(--space-1); }
+.rec-badges:empty { display: none; }
+.log-list > .card.rec { align-items: center; padding: var(--space-3) var(--card-pad); }
+.recipe-top .rec-badges { margin-top: var(--space-2); }
+.next + .note { margin-top: var(--space-4); }
+.ing-line:last-child { border-bottom: 0; }
+.account > p:last-child { margin: var(--space-2) 0 0; }
+.account > p:last-child .linkish { padding: 0; }
+.note.soon ul { margin: var(--space-1) 0 0; padding-left: 1.2em; }
+.shop h3 { margin: var(--space-4) 0 0; font-size: var(--fs-caption); color: var(--text-muted); }
+.shop h3:first-child { margin-top: 0; }
+.shop .list-item .grow { display: flex; flex-direction: column; }
+.shop input[type=checkbox] { width: 24px; height: 24px; margin: 0; flex: none; accent-color: var(--action); }
+.more-filters > summary { list-style: none; min-height: 44px; display: flex; align-items: center; gap: var(--space-2); cursor: pointer; color: var(--action-text); font-weight: 650; font-size: var(--fs-caption); }
+.more-filters > summary::-webkit-details-marker { display: none; }
+.more-filters > summary .ico { width: 18px; height: 18px; transition: transform var(--dur-tap) var(--ease-settle); }
+.more-filters[open] > summary .ico { transform: rotate(90deg); }
+.more-filters > summary:focus-visible, .row-open:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; border-radius: var(--radius-m); }
+.list-card { padding-top: var(--space-1); padding-bottom: var(--space-1); }
+.row-open { min-width: 0; min-height: 48px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; }
+.list-card .qty-ctl { flex: none; }
+.list-card .qty-ctl button { width: 44px; height: 44px; }
+.list-card .qty-ctl span { min-width: 4em; text-align: center; }
+.link-row > .grow { min-width: 0; }
+.capture + .link-list { margin-top: var(--space-3); }
+.person + .person { margin-top: var(--space-5); padding-top: var(--space-5); border-top: 1px solid var(--divider); }
+.person h3 { margin: 0; }
+.person .linkish { padding-left: 0; }
+.account > :first-child, .fold-group .card > p:first-child { margin-top: 0; }
+.app-version { text-align: center; }
+@media (min-width: 1100px) {
+  /* Only Today splits its rows into columns; Settings keeps each group in one card. */
+  body[data-screen="settings"] .fold-group { display: block; }
+  body[data-screen="settings"] .fold-group > details.sumrow { display: block; margin: 0; background: none; box-shadow: none; border-radius: 0; }
+  body[data-screen="settings"] .fold-group > details.sumrow + details.sumrow { border-top: 1px solid var(--divider); }
+}

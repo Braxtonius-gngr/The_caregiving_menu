@@ -152,7 +152,7 @@ function hlQuestions(id) {
 // Settings row: each person decides for their own notes, on this phone.
 function hlSettingsCard() {
   var off = hlOff();
-  return '<div class="card"><h3>' + icon('note') + ' Highlights from notes</h3>' +
+  return '<div class="card">' +
     '<p class="muted">When you save a long update or visit note, the AI pulls out the important parts for the family and suggests what belongs in the file. Names are left out of what it sees. The whole note is always kept.</p>' +
     '<label class="check"><input type="checkbox"' + (off ? '' : ' checked') + ' onchange="hlSetOff(!this.checked)"> Make highlights from my notes</label></div>';
 }
