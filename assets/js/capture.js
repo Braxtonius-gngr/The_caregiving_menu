@@ -12,13 +12,13 @@ function openCapture() {
   var tile = function (ico, label, sub, js) { return '<button class="cap-tile" onclick="' + js + '">' + iconDot(ico) + '<b>' + label + '</b>' + (sub ? '<span class="muted">' + sub + '</span>' : '') + '</button>'; };
   openSheet('<h2 style="margin-top:0" data-nosnap>Log something' + (prof ? ' for ' + esc(prof.person_name) : '') + '</h2>' +
     '<div class="cap-grid">' +
-    tile('camera', 'Snap it', 'any screen, bottle or paper', 'snapIt(' + a + ')') +
+    tile('camera', 'Snap it', 'food, drink, output, paper, screen', 'snapIt(' + a + ')') +
     tile('mic', 'Say it', 'talk, it makes the entries', 'sayIt(' + a + ')') +
     tile('cup', 'Drink', '', 'logDrink()') +
     tile('output', 'Output', 'urine, stool, drain', 'logOutput()') +
     tile('vitals', 'BP &amp; vitals', '', 'logVital(' + a + ',\'blood_pressure\')') +
     tile('scale', 'Weight', '', 'logWeight()') +
-    tile('pill', 'Medicines', 'mark doses', 'closeSheet();showScreen(\'meds\',{pid:' + a + '})') +
+    tile('pill', 'Medicines', 'what, when, mark given', 'closeSheet();showScreen(\'meds\',{pid:' + a + '})') +
     tile('meal', 'Meal', '', 'logFood()') +
     tile('exercise', 'Exercise', 'from the therapy list', 'closeSheet();showScreen(\'home\')') +
     tile('note', 'Visit notes', 'Scribe', 'scribeIt(' + a + ')') +

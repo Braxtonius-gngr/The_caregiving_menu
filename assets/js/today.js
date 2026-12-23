@@ -1,5 +1,5 @@
 /* Today: one screen that pulls the day together (what needs attention, meds now, fluid so far,
- * vitals, what's coming up, meal thoughts), plus the Daily meds screen and the How-to guide.
+ * vitals, what's coming up, meal thoughts), plus the Medicines screen and the How-to guide.
  * Flags only repeat what the family or the care team set; the app never makes up advice. */
 
 function todayPid(arg) {
@@ -238,7 +238,7 @@ function doseRow(p, pid) {
   var amt = d && d.fields.amount && d.fields.amount !== f.dose ? ' · <b>' + esc(d.fields.amount) + '</b>' : '';
   var when = d ? (p.state === 'given' ? 'given ' : '') + esc(localTime(d.occurred_at || d.updated_at)) + amt + (d.edited_by || d.user_id ? ' by ' + esc(whoName(d.edited_by || d.user_id)) : '')
     : p.stay ? 'in care at ' + esc(p.stay.org) : (p.time ? esc(p.time) : '');
-  var meta = (DOSE_TAG[p.state] ? DOSE_TAG[p.state] + ' ' : DOSE_WORD[p.state] || '') + [esc(f.dose || ''), +f.per_dose > 1 ? esc(Logic.medGive(f)) : '', when].filter(Boolean).join(' · ') +
+  var meta = (DOSE_TAG[p.state] ? DOSE_TAG[p.state] + ' ' : DOSE_WORD[p.state] || '') + [esc(f.dose || ''), +f.per_dose > 1 ? esc(Logic.medGive(f)) : '', f.with_food && f.with_food !== 'Either' ? esc(f.with_food.toLowerCase()) : '', when].filter(Boolean).join(' · ') +
     (d && d.fields.note ? ' · ' + esc(d.fields.note) : '') + (f.label_boxed ? ' · <span class="flag-text">boxed warning</span>' : '');
   var mark = p.state === 'covered' ? '<span class="check covered" aria-hidden="true">' + icon('heart') + '</span>'
     : d ? '<button class="check' + (p.state === 'given' ? '' : ' skip') + ' writer-only" onclick="editDose(\'' + d.id + '\')" aria-label="Edit ' + esc(p.med.title) + ' dose">' + (p.state === 'given' ? icon('tick') : '<span class="dash"></span>') + '</button>'
@@ -269,7 +269,7 @@ function todayMeds(pid, day, plan) {
   // Every dose of the day marked: a calm picture of water at sunrise.
   var allDone = plan.length && done === plan.length ? art('all-done', 'small') : '';
   return '<div class="next' + (late.length ? ' urgent" role="alert' : '') + '">' + head + doseBar(plan) + allDone + (show.length ? scrollList(show.map(function (p) { return nextDoseRow(p, pid); }), 5) : '') +
-    '<div class="btn-row"><button class="btn sm ghost" onclick="showScreen(\'meds\',{pid:' + pidArg(pid) + '})">All meds today</button>' + careStartBtn(pid) + '</div></div>';
+    '<div class="btn-row"><button class="btn sm ghost" onclick="showScreen(\'meds\',{tab:\'all\',pid:' + pidArg(pid) + '})">Medicine list</button>' + careStartBtn(pid) + '</div></div>';
 }
 // The day's doses as one bar, a piece per dose in the order they come. The count beside the heading says the same in words.
 function doseBar(plan) {
@@ -381,16 +381,47 @@ function aboutMed(id) {
     '<div class="btn-row"><button class="btn ghost writer-only" onclick="editRecord(\'' + m.id + '\')">Edit</button><button class="btn ghost" onclick="closeSheet()">Close</button></div>');
 }
 
-/* ---------- Daily meds screen ---------- */
+/* ---------- Medicines screen ----------
+ * Two views of the same list: Today (by time of day, tick when given) and All medicines (one row
+ * each, with how many times a day and at which times). */
+function medTimes(m) {
+  var ss = Logic.medSlots(m), n = ss.filter(function (s) { return s !== 'prn'; }).length, prn = ss.indexOf('prn') >= 0;
+  return !ss.length ? '' : (n ? (n === 1 ? 'Once' : n === 2 ? 'Twice' : n + ' times') + ' a day' : '') + (prn ? (n ? ', and when needed' : 'Only when needed') : '');
+}
+function medClock(m, slot) {
+  var h = Logic.slotHour(m, slot), mm = Math.round((h % 1) * 60), hh = Math.floor(h);
+  return (hh % 12 || 12) + (mm ? ':' + (mm < 10 ? '0' : '') + mm : '') + (hh < 12 ? 'am' : 'pm');
+}
+function setMedTab(tab, pid) { S.medTab = tab; showScreen('meds', { pid: pid }); }
+// The name has a line of its own (drug names are long and must never break), its times sit under it.
+function medTable(active, pid) {
+  var slots = MED_SLOTS.filter(function (s) { return s[0] !== 'prn'; });
+  return '<div class="card med-card"><table class="med-table"><thead><tr>' + slots.map(function (s) { return '<th scope="col">' + s[1] + '</th>'; }).join('') + '</tr></thead>' +
+    active.map(function (m) {
+      var f = m.fields || {}, on = Logic.medSlots(m), sched = on.some(function (s) { return s !== 'prn'; });
+      var cells = sched ? slots.map(function (s) { return '<td>' + (on.indexOf(s[0]) >= 0 ? '<span class="med-at">' + '<b>' + medClock(m, s[0]) + '</b>' + (f.per_dose ? '<span>give ' + esc(f.per_dose) + '</span>' : '') + '</span>' : '<span class="med-no" aria-label="none">&ndash;</span>') + '</td>'; }).join('')
+        : '<td colspan="4" class="med-none">' + (on.length ? 'Only when needed' : '<span class="flag-text">No time set</span> <button class="btn sm ghost writer-only" onclick="editRecord(\'' + m.id + '\')">Set the times</button>') + '</td>';
+      var food = f.with_food && f.with_food !== 'Either' ? f.with_food.toLowerCase() : '';
+      var line = [f.dose, sched ? medTimes(m) : '', food, f.when].filter(Boolean).join(' · '), more = [f.purpose ? 'For ' + f.purpose : '', f.refill_on ? 'refill ' + f.refill_on : ''].filter(Boolean).join(' · ');
+      return '<tbody><tr><th scope="rowgroup" colspan="4"><button class="row-open" onclick="aboutMed(\'' + m.id + '\')"><b>' + esc(m.title) + '</b>' + (line ? '<span class="muted">' + esc(line) + '</span>' : '') + (more ? '<span class="muted">' + esc(more) + '</span>' : '') + '</button></th></tr><tr>' + cells + '</tr></tbody>';
+    }).join('') + '</table></div>';
+}
 function renderMeds(arg) {
   var pid = filePid(arg || {}), day = careToday(), meds = medsOf(pid), doses = dosesOf(pid);
   var plan = planFor(pid, day), away = careStay(pid);
   var active = meds.filter(function (m) { return Logic.medActive(m, day); }).sort(function (a, b) { return (a.title || '').localeCompare(b.title || ''); });
+  var tab = (arg && arg.tab) || S.medTab || 'today';
   var prn = active.filter(function (m) { return Logic.medSlots(m).indexOf('prn') >= 0; });
   var html = State.profiles.length < 2 ? '' : '<div class="chips">' + State.profiles.map(function (p) { return '<span class="chip' + (p.id === pid ? ' on' : '') + '" onclick="S.filePid=\'' + p.id + '\';showScreen(\'meds\',{pid:\'' + p.id + '\'})">' + esc(p.person_name) + '</span>'; }).join('') + '</div>';
-  html += '<div class="row between"><h2>' + esc(dayLabel(day)) + '</h2>' + addBtn('medication', pid, null, active.length) + '</div>';
+  html += '<div class="row between"><h2>' + (tab === 'all' && active.length ? plural(active.length, 'medicine') : esc(dayLabel(day))) + '</h2>' + addBtn('medication', pid, null, active.length) + '</div>';
   if (!active.length) html += '<p class="muted">No medicines yet. Add each one with its dose and when it is given; the app then lists what is due each day. ' + helpLink('meds') + '</p>';
+  if (active.length) html += '<div class="seg" role="tablist">' + [['today', 'Today'], ['all', 'All medicines']].map(function (t) { return '<button role="tab" aria-selected="' + (t[0] === tab) + '" class="seg-btn' + (t[0] === tab ? ' on' : '') + '" onclick="setMedTab(\'' + t[0] + '\',' + pidArg(pid) + ')">' + t[1] + '</button>'; }).join('') + '</div>';
   if (away) html += underCareCard(pid, away);
+  // A medicine with no time never shows under a time of day, so it must not vanish without a word.
+  var unset = active.filter(function (m) { return !Logic.medSlots(m).length; });
+  if (tab === 'all' && active.length) html += medTable(active, pid);
+  else {
+  if (unset.length) html += '<div class="card worth dose-group"><h3>No time set</h3>' + unset.map(function (m) { return '<div class="list-item"><div class="grow tappable" onclick="aboutMed(\'' + m.id + '\')"><b>' + esc(m.title) + '</b> <span class="muted">' + esc((m.fields || {}).dose || '') + '</span></div><button class="btn sm ghost writer-only" onclick="editRecord(\'' + m.id + '\')">Set the times</button></div>'; }).join('') + '</div>';
   ['morning', 'noon', 'evening', 'bedtime'].forEach(function (slot) {
     var rows = away ? [] : plan.filter(function (p) { return p.slot === slot; });
     if (rows.length) html += '<div class="card dose-group"><h3>' + esc(slotName(slot)) + '</h3>' + rows.map(function (p) { return doseRow(p, pid); }).join('') + '</div>';
@@ -400,7 +431,7 @@ function renderMeds(arg) {
     return '<div class="list-item"><div class="grow tappable" onclick="aboutMed(\'' + m.id + '\')"><b>' + esc(m.title) + '</b> <span class="muted">' + esc((m.fields || {}).dose || '') + '</span><div class="muted">' + (given.length ? 'Given today: ' + given.map(function (d) { return '<span class="tappable" onclick="event.stopPropagation();editDose(\'' + d.id + '\')">' + esc(localTime(d.occurred_at) + (d.fields.amount ? ' (' + d.fields.amount + ')' : '')) + '</span>'; }).join(', ') : 'Not given today') + '</div></div><button class="btn sm writer-only" onclick="doseSheet(\'' + m.id + '\',\'prn\',' + pidArg(pid) + ')">Gave a dose</button></div>';
   }).join('') + '</div>';
   html += medWeek(pid, meds, doses, day);
-  html += '<h2>Medicines</h2>' + (active.length ? active.map(function (m) { var f = m.fields || {}; return recordCard(m, esc([f.dose, slotsText(m)].filter(Boolean).join(' · ')), esc([f.purpose, f.refill_on ? 'refill ' + f.refill_on : ''].filter(Boolean).join(' · '))); }).join('') : '');
+  }
   var stopped = meds.filter(function (m) { return !Logic.medActive(m, day); });
   if (stopped.length) html += '<details><summary class="muted">Stopped or not started (' + stopped.length + ')</summary>' + stopped.map(function (m) { return recordCard(m, esc([(m.fields || {}).start ? 'from ' + m.fields.start : '', (m.fields || {}).stop ? 'stopped ' + m.fields.stop : ''].filter(Boolean).join(' · '))); }).join('') + '</details>';
   html += '<div class="card tips"><h3>Good to know</h3><ul>' + MED_PROMPTS.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul></div>';

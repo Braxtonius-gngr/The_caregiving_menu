@@ -71,7 +71,7 @@ function fileSummary(pid, prof) {
     group('allergy', 'Allergies', function (r) { return [f(r, 'reaction'), f(r, 'severity')].filter(Boolean).join(' · '); }).replace('<p class="muted">None recorded.</p>', allergyAsk(pid)) +
     group('condition', 'Conditions', function (r) { return f(r, 'since') ? 'since ' + f(r, 'since') : ''; }).replace('<p class="muted">None recorded.</p>', '<p class="muted">None recorded yet. Add the main ones (heart, kidney, diabetes, memory...) so a hospital or a new nurse sees them first.</p>') +
     group('medication', 'Medicines', function (r) { return [f(r, 'dose'), esc(Logic.medGive(r.fields)), esc(slotsText(r)), f(r, 'purpose'), r.fields && r.fields.stop && r.fields.stop < careToday() ? 'stopped' : ''].filter(Boolean).join(' · '); }) +
-    '<div class="btn-row"><button class="btn sm ghost" onclick="showScreen(\'meds\',{pid:' + (pid ? '\'' + pid + '\'' : 'null') + '})">Daily meds</button><button class="btn sm ghost" onclick="showScreen(\'medcheck\',{pid:' + (pid ? '\'' + pid + '\'' : 'null') + '})">Compare sources</button></div>' +
+    '<div class="btn-row"><button class="btn sm ghost" onclick="showScreen(\'meds\',{tab:\'all\',pid:' + (pid ? '\'' + pid + '\'' : 'null') + '})">Medicine list</button><button class="btn sm ghost" onclick="showScreen(\'medcheck\',{pid:' + (pid ? '\'' + pid + '\'' : 'null') + '})">Compare sources</button></div>' +
     group('directive', 'Directives and legal papers', function (r) { return f(r, 'kept') ? 'kept: ' + f(r, 'kept') : ''; }) +
     '<p class="muted">Keep this list the way the doctors and pharmacy have it. The app records; it doesn\'t advise.</p>';
 }

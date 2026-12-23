@@ -321,7 +321,7 @@ const photoSchema = {
   type: "object", additionalProperties: false,
   required: ["kind", "decision", "retake_reason", "retake_tip", "summary", "uncertain", "vitals", "weight", "medication", "labs", "appointment", "contacts", "document", "med_list", "list_source", "exercises", "more_pages", "more_pages_hint"],
   properties: {
-    kind: { type: "string", enum: ["bp_monitor", "glucose_meter", "pulse_oximeter", "thermometer", "scale", "med_label", "lab_report", "appointment", "care_team", "med_list", "therapy_plan", "document", "food_label", "other"] },
+    kind: { type: "string", enum: ["bp_monitor", "glucose_meter", "pulse_oximeter", "thermometer", "scale", "med_label", "lab_report", "appointment", "care_team", "med_list", "therapy_plan", "document", "meal", "drink", "output", "food_label", "other"] },
     decision: { type: "string", enum: ["use", "retake"], description: "retake unless every value you report is clearly legible" },
     retake_reason: { type: "string", description: "If retake: what is wrong, in plain words (glare over the top number, screen cut off, blurry). Else empty." },
     retake_tip: { type: "string", description: "If retake: one specific instruction for the next photo. Else empty." },
@@ -392,11 +392,51 @@ const PHOTO_COMMON = ["decision", "retake_reason", "retake_tip", "summary", "unc
 const PHOTO_PARTS: Record<string, string[]> = {
   bp_monitor: ["vitals"], glucose_meter: ["vitals"], pulse_oximeter: ["vitals"], thermometer: ["vitals"],
   scale: ["weight"], med_label: ["medication"], lab_report: ["labs"], appointment: ["appointment"],
-  care_team: ["contacts", "document"], document: ["contacts", "document"], med_list: ["med_list", "list_source"], therapy_plan: ["exercises", "document"],
+  care_team: ["contacts", "document"], document: ["contacts", "document", "appointment"], med_list: ["med_list", "list_source"], therapy_plan: ["exercises", "document"],
 };
 // deno-lint-ignore no-explicit-any
 const PP: Record<string, any> = (photoSchema as any).properties;
-const photoKindSchema = { type: "object", additionalProperties: false, required: ["kind", "summary"], properties: { kind: PP.kind, summary: { type: "string", description: "One line: what the photo shows" } } };
+const photoKindSchema = { type: "object", additionalProperties: false, required: ["kind", "summary", "others"], properties: { kind: PP.kind, summary: { type: "string", description: "One line: what the photo shows" },
+  others: { type: "array", description: "Up to 3 other kinds this could reasonably be, most likely first. Empty when there is no real doubt", items: PP.kind } } };
+/* Food, drinks and outputs are looked at, not read: there is no printed number, so the answer is a best
+ * guess (marked as one in the app), a few less likely ones, and one question that would settle it. */
+const SCENE_KINDS = ["meal", "drink", "output"];
+const sceneItem = {
+  type: "object", additionalProperties: false,
+  required: ["kind", "what", "amount_ml", "portion", "output_type", "color", "clots"],
+  properties: {
+    kind: { type: "string", enum: SCENE_KINDS },
+    what: { type: "string", description: "Meal or drink in plain words with rough amounts (water; half a turkey sandwich and a cup of soup). For a part-eaten plate, name what was served. Empty for an output" },
+    amount_ml: { ...num, description: "Drink: what the container held when full or as poured, in ml. Output: the amount in the container, in ml. Null for a meal or if there is nothing to judge it by" },
+    portion: { ...num, description: "Meal or drink: share already eaten or drunk, 0-1. Empty bottle or clean plate = 1, half left = 0.5, untouched = 0. Null for an output" },
+    output_type: { type: "string", enum: ["urine", "vomit", "stool", "drain", "other", ""] },
+    color: { type: "string", enum: ["pale", "yellow", "dark_yellow", "amber", "pink_red", "cola", ""], description: "Urine only" },
+    clots: { type: "boolean" },
+  },
+};
+const sceneSchema = {
+  type: "object", additionalProperties: false,
+  required: ["summary", "guess", "low_ml", "high_ml", "basis", "confidence", "alternates", "question", "answers", "retake_tip"],
+  properties: {
+    summary: { type: "string", description: "One short line: what the photo shows" },
+    guess: sceneItem,
+    low_ml: { ...num, description: "Lowest likely amount for the guess" }, high_ml: { ...num, description: "Highest likely amount for the guess" },
+    basis: { type: "string", enum: ["marks", "label", "look"], description: "How the amount was judged: measuring marks on the container, the size printed on it, or by eye" },
+    confidence: { type: "string", enum: ["low", "medium", "high"] },
+    alternates: { type: "array", description: "Up to 3 less likely answers that would change the entry, most likely first. Each differs from the guess in what it is or how much. Empty when nothing else is plausible", items: sceneItem },
+    question: { type: "string", description: "If one answer from the family would settle it, that question in under 12 words. Else empty" },
+    answers: strList("2-4 short likely answers to the question. Empty if no question"),
+    retake_tip: { type: "string", description: "If another photo would help a lot, one specific tip (eye level with the marks, show the label). Else empty" },
+  },
+};
+const SCENE_RULES = `You look at photos for a family caring for an elderly relative and turn them into diary entries. The family checks your guess before it is saved, so always give your best guess, and say honestly how sure you are.
+- Meal: food on a plate, tray, bowl or in a wrapper, whether untouched, part eaten or finished. Drink: a cup, glass, can or bottle, whether full, part full or empty. An empty water bottle means the water was drunk.
+- Part-eaten or part-drunk: name what was served and give the share already gone in portion.
+- Drink amounts: use the size printed on the container if you can see it, else the usual size of that container (small water bottle 500 ml, can 355 ml, mug 240 ml).
+- Output: a urine collection hat, urinal, bedpan, commode, catheter bag, basin or drain. Read the liquid level against the printed marks (many show both ml or cc and ounces; use ml). If the marks cannot be read, estimate by eye and give a wide low_ml to high_ml. Never state a cause or what the colour means. Yellow liquid in a measuring hat or urinal is urine, not a drink.
+- If a digit on the marks is unclear, say so with low confidence and a retake_tip rather than sounding sure.
+- Several photos are of the same thing; combine them.
+- What the family says about the photo overrides what it looks like.`;
 function photoPartSchema(keys: string[]) {
   const req = [...PHOTO_COMMON, ...keys];
   // deno-lint-ignore no-explicit-any
@@ -493,6 +533,8 @@ const PHOTO_RULES = `You read photos for a family caring for an elderly relative
 - Other papers worth keeping (insurance card, ID, directive, discharge papers, bills, plans): kind = document; fill document, and contacts if any are listed. A care team sheet with other information on it also fills document (title and details).
 - A LIST of medicines (handwritten or printed, several medicines, not a single pharmacy label), including the medicine section of discharge papers or a pharmacy printout: kind = med_list, and say which in list_source. One row per medicine: when the same medicine and strength is written under more than one time (an AM column and a PM column, or morning and bedtime), give ONE row with every time in when (e.g. "AM and PM") and the lines in written joined with " / ". Copy what is written in written. Never invent a medicine: if a word is hard to read or is not a medicine name you know, set is_medicine to unsure (or no) and say why in doubt, e.g. "could be metoprolol or metolazone". Do not retake just because one line is unclear.
 - A therapy home exercise sheet (physical, occupational or speech therapy): kind = therapy_plan; fill exercises, and document (title, details) for anything else on it.
+- A doctor's note, after-visit summary or other paper with a dated future appointment on it: kind = document; fill document, and appointment with the who, date, time and place. A card or reminder that is only about the appointment is kind = appointment. Leave date empty if the day or month is unclear; if only the year is missing, use the next time that date comes.
+- Food or a plate, eaten or not: kind = meal. A cup, can or bottle, full or empty: kind = drink. A urine hat, urinal, commode, catheter bag or basin: kind = output. food_label is only for a close-up of a nutrition facts panel or a barcode.
 - Papers that fit nowhere else: kind = document. In document.fields list the paper's own key facts as label/value pairs, so the family can find them later.
 - Several photos may be retakes of the same page OR further pages of one document; combine them into one answer. Set more_pages when the paper clearly continues past what you have.
 - Lab report: report every test row you can read clearly; leave unreadable rows out and list them in uncertain. Retake only if the main results are unreadable.
@@ -825,16 +867,25 @@ ${text}` }], "medium");
       if (!images.length) throw new Error("No photo sent.");
       const expect = body.expect ? `
 The family expects: ${String(body.expect).slice(0, 40)}.` : "";
+      const hint = body.hint ? `
+The family says about this photo: "${String(body.hint).replace(/\s+/g, " ").slice(0, 200)}".` : "";
       const blocks = images.map(imageBlock), today = `
 Today is ${new Date().toISOString().slice(0, 10)}.`;
       // Step 1: what is it? A tiny schema, so the full reader never has to describe every kind at once.
-      const first = await ask(photoKindSchema, [...blocks, { type: "text", text: PHOTO_RULES + expect + "\nStep 1 of 2: only say what kind of photo this is, in one line of summary." }], "low");
-      const kind = String(first.kind);
+      // The family can also say what it is (body.as), which skips this step.
+      const as = PP.kind.enum.includes(body.as) ? String(body.as) : "";
+      const first = as ? { kind: as, summary: "", others: [] } : await ask(photoKindSchema, [...blocks, { type: "text", text: PHOTO_RULES + expect + hint + "\nStep 1 of 2: only say what kind of photo this is, in one line of summary, and what else it could be." }], "low");
+      const kind = String(first.kind), others = [...new Set((first.others ?? []).map(String))].filter((k) => k !== kind).slice(0, 3);
+      if (SCENE_KINDS.includes(kind)) {
+        const scene = await ask(sceneSchema, [...blocks, { type: "text", text: SCENE_RULES + hint + `\nThis photo looks like a ${kind}.` }], "medium");
+        // A guess of another sort (a "drink" that turns out to be urine) decides the kind.
+        return { ...photoEmpty(), kind: scene.guess.kind, summary: scene.summary, retake_tip: scene.retake_tip, scene, others: others.filter((k) => k !== scene.guess.kind) };
+      }
       const part = PHOTO_PARTS[kind];
-      if (!part) return { ...photoEmpty(), kind, decision: "use", summary: first.summary };
+      if (!part) return { ...photoEmpty(), kind, decision: "use", summary: first.summary, others };
       // Step 2: read it with only the sections this kind needs.
-      const out = await ask(photoPartSchema(part), [...blocks, { type: "text", text: PHOTO_RULES + expect + `\nStep 2 of 2: this photo is a ${kind.replace(/_/g, " ")}. Read it.` + today }], "medium");
-      return { ...photoEmpty(), ...out, kind };
+      const out = await ask(photoPartSchema(part), [...blocks, { type: "text", text: PHOTO_RULES + expect + hint + `\nStep 2 of 2: this photo is a ${kind.replace(/_/g, " ")}. Read it.` + today }], "medium");
+      return { ...photoEmpty(), ...out, kind, others };
     }
     case "guidance": {
       const q = String(body.question ?? "").slice(0, 600);

@@ -6,7 +6,7 @@ Conventions for anyone (human or agent) changing this repo.
 
 - **Build-free static PWA.** Deployed as-is, including under GitHub Pages subpaths, so keep every local URL relative. No bundler, no framework, nothing to `npm install` for the app.
 - **Runtime dependencies:** `supabase-js` and ZXing, both pinned and served from `assets/vendor/`. ZXing is lazy-loaded by `scanner.js` only on browsers without a native `BarcodeDetector`. The service worker caches both. The app must keep working when either fails to load.
-- **Classic scripts, global functions, inline `onclick` handlers.** Load order in `index.html` matters: `config → units → db → logic → sync → scanner → ui → fx → fluids → history → file → today → insights → notify → cuff → snap → scribe → phototest → medcheck → handoff → highlights → record → v| File | Owns |
+- **Classic scripts, global functions, inline `onclick` handlers.** Load order in `index.html` matters: `config → units → db → logic → sync → scanner → ui → fx → fluids → history → file → today → insights → notify → cuff → snap → snapguess → scribe → phototest → medcheck → handoff → highlights → record → v| File | Owns |
 |---|---|
 | `index.html` | The app shell and the script order. |
 | `sw.js` | Service worker: caches the app shell. Every script file must be in its `SHELL` list. |
@@ -27,11 +27,12 @@ Conventions for anyone (human or agent) changing this repo.
 | `assets/js/history.js` | Entry history and restore, recent changes, the 30-day Trash, extra photos per entry. |
 | `assets/js/file.js` | The patient file (summary, care team, labs, visits, documents, updates, export) and the Kitchen tab. |
 | `assets/js/mealplan.js` | Starter meal plans for the Kitchen: the renal-friendly starter recipes and the week plan (menu, snacks, shopping list, store checks, questions for the doctor). Generic content only, no names or family health details. |
-| `assets/js/today.js` | The Today screen, the Daily meds screen and the How-to guide. |
+| `assets/js/today.js` | The Today screen, the Medicines screen and the How-to guide. |
 | `assets/js/insights.js` | Insights: timing review, patterns, AI-drafted schedules that need an approval first, sourced answers. |
 | `assets/js/notify.js` | Phone notification settings and the test button. |
 | `assets/js/cuff.js` | Blood pressure cuff over Bluetooth, or a photo of its screen. |
 | `assets/js/snap.js` | Snap it: one photo reader for devices, bottles, lab reports and cards. |
+| `assets/js/snapguess.js` | Snap it for food, drinks and outputs: the best-guess card, less likely choices, "it could also be". |
 | `assets/js/scribe.js` | Scribe: visit notes from typed or heard words, turned into a Visit form. |
 | `assets/js/phototest.js` | Photo reader test, run on known photos before relying on Snap it. |
 | `assets/js/medcheck.js` | Compare medicine sources side by side. No AI. |
