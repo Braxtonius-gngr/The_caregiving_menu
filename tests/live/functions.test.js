@@ -46,6 +46,8 @@ async function waitUp(port) { for (let i = 0; i < 120; i++) { try { await fetch(
       estimate_plate: [{ mode: 'estimate_plate', text: 'two eggs and toast' }, ['items', 'kcal', 'sodium_mg', 'confidence']],
       estimate_plate_compare: [{ mode: 'estimate_plate', images: [img, img], compare: true, text: 'chili' }, ['items', 'kcal', 'confidence']],
       estimate_plate_note: [{ mode: 'estimate_plate', images: [img], compare: true, text: 'eggs and toast\nWhat was actually eaten: all but half the toast' }, ['items', 'kcal', 'confidence']],
+      read_photo_drink: [{ mode: 'read_photo', images: [img], as: 'drink', hint: 'it was half full' }, ['kind', 'scene', 'others', 'vitals']],
+      read_photo_paper: [{ mode: 'read_photo', images: [img], as: 'document' }, ['kind', 'document', 'appointment', 'others']],
       variations: [{ mode: 'variations', angle: 'lighter', recipe: { title: 'Soup' }, pantry: [] }, ['options']],
       diet_swaps: [{ mode: 'diet_swaps', recipe: { title: 'Soup' }, profile: { name: 'Memaw', rules: [], targets: {} } }, ['options']],
       canonicalize: [{ mode: 'canonicalize', inputs: ['GV YEL ONION'] }, ['matches']],

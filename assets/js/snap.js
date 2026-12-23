@@ -1,8 +1,8 @@
-/* Snap it: one photo reader for every source (cuff, meter, oximeter, thermometer, scale,
+/* Snap it: one photo reader for everything. This file handles screens and papers (cuff, meter, oximeter, thermometer, scale,
  * pill bottle, lab report, appointment card). The AI says what it is and reads it, but if
  * any number is unclear it asks for another photo instead of guessing. Retakes are sent
  * together with the earlier tries so it can combine them. Nothing saves without a person
- * checking the filled-in form. */
+ * checking the filled-in form. Food, drinks and outputs go to snapguess.js, which guesses instead. */
 
 var SNAP_KINDS = {
   vitals: 'a blood pressure cuff, sugar meter, oxygen meter or thermometer screen',
@@ -20,8 +20,8 @@ var SNAP_MAX_IMAGES = 6; // retakes plus extra pages of one document
 function snapIt(pid, expect) {
   S.snap = { pid: pid || null, expect: expect || null, images: [] };
   openSheet('<h2 style="margin-top:0">' + icon('camera') + ' Snap it</h2>' +
-    '<p>' + (expect && SNAP_KINDS[expect] ? 'Take a photo of ' + SNAP_KINDS[expect] + '.' : 'Take a photo of a cuff or meter screen, the scale, a pill bottle label, a lab report, an appointment card, a care team list or any paper worth keeping.') + ' The app reads it and fills in the form for you to check.</p>' +
-    '<p class="muted">Fill the frame, avoid glare, hold still. If anything is unclear it will ask for another photo rather than guess.</p>' +
+    '<p>' + (expect && SNAP_KINDS[expect] ? 'Take a photo of ' + SNAP_KINDS[expect] + '.' : 'Take a photo of anything: a plate, a cup or empty bottle, the urine hat, a cuff or meter screen, a pill bottle, an appointment card, a doctor&rsquo;s note.') + ' The app works out what it is and fills it in for you to check.</p>' +
+    '<p class="muted">Fill the frame, avoid glare, hold still. ' + (expect ? 'If anything is unclear it will ask for another photo rather than guess.' : 'For food, drinks and output it gives its best guess. For numbers on a screen or paper it asks for another photo rather than guess.') + '</p>' +
     snapButtons('Take photo') + '<div id="snapOut" aria-live="polite"></div>');
 }
 function snapButtons(label) {
@@ -32,21 +32,34 @@ function snapFile(input) {
   var f = input.files[0], sn = S.snap; if (!f || !sn) return;
   if (!Sync.enabled()) return toast('Turn on sync in Settings to read photos');
   var out = document.getElementById('snapOut'); if (out) out.innerHTML = workingArt('read-bottle', 'Reading the photo. This takes a few seconds.');
+  sn.hint = null; // a new photo speaks for itself
   downscale(f, 1600).then(function (img) {
     sn.images.push(img); if (sn.images.length > SNAP_MAX_IMAGES) sn.images.shift();
     if (sn.addingPage) sn.addingPage = false; else sn.tries = (sn.tries || 0) + 1;
-    return Sync.brain('read_photo', { images: sn.images, expect: sn.expect ? SNAP_KINDS[sn.expect] : null });
-  }).then(function (d) { snapResult(d); })
-    .catch(function (e) { var o = document.getElementById('snapOut'); if (o) o.innerHTML = '<p class="flag-text">Could not read the photo: ' + esc(e.message) + '</p>'; });
+    return snapRead(sn);
+  }).catch(snapFailed);
+}
+function snapFailed(e) { var o = document.getElementById('snapOut'); if (o) o.innerHTML = '<p class="flag-text">Could not read the photo: ' + esc(e.message) + '</p>'; }
+// sn.as: the kind the person picked; sn.hint: what they said about the photo (see snapguess.js).
+function snapRead(sn) {
+  var out = document.getElementById('snapOut'); if (out) out.innerHTML = workingArt('read-bottle', 'Reading the photo. This takes a few seconds.');
+  return Sync.brain('read_photo', { images: sn.images, expect: sn.expect ? SNAP_KINDS[sn.expect] : null, as: sn.as || undefined, hint: sn.hint || undefined })
+    .then(function (d) { if (S.snap === sn && document.getElementById('snapOut')) snapResult(d); })
+    .catch(function (e) {
+      snapFailed(e);
+      // Looking again replaced the last answer, so offer the way back in.
+      var o = document.getElementById('snapOut'); if (o && !document.getElementById('snapCam')) o.insertAdjacentHTML('beforeend', '<div class="btn-row"><button class="btn" onclick="snapAgain()">Try again</button><button class="btn ghost" onclick="closeSheet()">Cancel</button></div>');
+    });
 }
 function snapResult(d) {
   var sn = S.snap, out = document.getElementById('snapOut'); if (!sn) return;
   S.snapLast = d;
+  if (d.scene) return guessShow(d);
   if (d.kind === 'food_label' || d.kind === 'other') {
     var food = d.kind === 'food_label';
     return openSheet('<h2 style="margin-top:0">' + icon('camera') + ' Snap it</h2><p>' + esc(d.summary || '') + '</p>' +
       '<p>' + (food ? 'Food labels go in <b>Kitchen</b> &rarr; Pantry &rarr; Scan, which saves the nutrition facts.' : 'This does not look like a paper or screen the app reads. You can still keep it in Documents &rarr; Misc.') + '</p>' +
-      snapButtons('Try another photo') + (food ? '<div class="btn-row"><button class="btn ghost" onclick="closeSheet();showScreen(\'kitchen\')">Open Kitchen</button></div>' : '<div class="btn-row"><button class="btn ghost" onclick="snapTeam(S.snapLast)">Keep it in Misc</button></div>') + '<div id="snapOut" aria-live="polite"></div>');
+      snapButtons('Try another photo') + (food ? '<div class="btn-row"><button class="btn ghost" onclick="closeSheet();showScreen(\'kitchen\')">Open Kitchen</button></div>' : '<div class="btn-row"><button class="btn ghost" onclick="snapTeam(S.snapLast)">Keep it in Misc</button></div>') + snapOthersRow(d) + '<div id="snapOut" aria-live="polite"></div>');
   }
   if (d.decision === 'retake') {
     var last = sn.tries >= SNAP_MAX_TRIES;
@@ -56,7 +69,7 @@ function snapResult(d) {
       (d.summary ? '<p class="muted">So far: ' + esc(d.summary) + '</p>' : '') +
       (last ? '<p class="muted">Still unclear after ' + sn.tries + ' photos. You can keep trying, or type it in.</p>' : '<p class="muted">Your earlier photo is kept, so it can combine the two.</p>') +
       snapButtons('Take another photo') +
-      (last ? '<div class="btn-row"><button class="btn ghost" onclick="snapTypeIn()">Type it in instead</button></div>' : '') +
+      (last ? '<div class="btn-row"><button class="btn ghost" onclick="snapTypeIn()">Type it in instead</button></div>' : '') + snapOthersRow(d) +
       '<div id="snapOut" aria-live="polite"></div>');
   }
   // The paper seems to go on: ask for the next page before filling anything.
@@ -68,7 +81,14 @@ function snapResult(d) {
       '<div class="btn-row"><button class="btn" onclick="snapAddPage(\'cam\')">' + icon('camera') + ' Add the next page</button><button class="btn ghost" onclick="snapAddPage(\'lib\')">Choose a photo</button><button class="btn ghost" onclick="snapNoMore()">That&rsquo;s all, use what you have</button></div>' +
       '<div id="snapOut" aria-live="polite"></div>');
   }
-  snapFill(d);
+  snapFillWithOthers(d);
+}
+// The form or checklist for this kind, with "it could also be" under it when there was doubt.
+function snapFillWithOthers(d) {
+  Promise.resolve(snapFill(d)).then(function () {
+    var body = document.getElementById('sheetBody'), row = snapOthersRow(d);
+    if (row && body && !body.querySelector('.snap-others')) body.insertAdjacentHTML('beforeend', row);
+  });
 }
 function snapPageInputs() {
   return '<input id="snapCam" type="file" accept="image/*" capture="environment" class="hidden" onchange="snapFile(this)"><input id="snapLib" type="file" accept="image/*" class="hidden" onchange="snapFile(this)">';
@@ -79,7 +99,7 @@ function snapAddPage(src) {
   sn.addingPage = true; sn.noMore = false;
   var el = document.getElementById(src === 'lib' ? 'snapLib' : 'snapCam'); if (el) el.click();
 }
-function snapNoMore() { var sn = S.snap; if (!sn || !S.snapLast) return; sn.noMore = true; snapFill(S.snapLast); }
+function snapNoMore() { var sn = S.snap; if (!sn || !S.snapLast) return; sn.noMore = true; snapFillWithOthers(S.snapLast); }
 // On result sheets: add a page any time; the whole set is read again together.
 function snapMorePagesRow() {
   var sn = S.snap || { images: [] };
@@ -184,7 +204,8 @@ function snapTeam(d) {
   var sn = S.snap, pid = sn.pid, doc = d.document || {}, facts = (doc.fields || []).filter(function (f) { return f && f.label && f.value; });
   var have = {}; recordsOf(pid, ['contact']).forEach(function (r) { have[snapNameKey(r.title)] = true; });
   var rows = (d.contacts || []).filter(function (c) { return c && c.name; });
-  S.snapTeam = { rows: rows, facts: facts, doc: doc, summary: d.summary || '', uncertain: d.uncertain || [] };
+  var appt = d.kind === 'document' && d.appointment && /^\d{4}-\d\d-\d\d$/.test(d.appointment.date || '') ? d.appointment : null;
+  S.snapTeam = { appt: appt, rows: rows, facts: facts, doc: doc, summary: d.summary || '', uncertain: d.uncertain || [] };
   // Each box remembers what the photo said; editing one shows "Photo read: ..." right away.
   var box = function (id, label, val, cls) { return '<input id="' + id + '" class="' + (cls || '') + '" aria-label="' + label + '" placeholder="' + label + '" value="' + esc(val || '') + '" data-read="' + esc(val || '') + '" oninput="snapDiffHint(this)"><div class="muted photo-diff hidden" id="' + id + 'Diff"></div>'; };
   openSheet(art('correct', 'small') + '<h2 style="margin-top:0">' + icon('camera') + ' From the photo</h2>' +
@@ -197,6 +218,9 @@ function snapTeam(d) {
           box('stN' + i, 'Name', c.name) + box('stR' + i, 'Role', c.role) + box('stP' + i, 'Phone', c.phone) +
           (c.fax ? box('stF' + i, 'Fax', c.fax) : '') + '</div>';
       }), 6, true) : '') +
+    (appt ? '<h3>Appointment on it</h3><label class="check"><input type="checkbox" id="saOn" checked> <b>Add it to Visits</b></label>' +
+      '<label for="saWho">With</label><input id="saWho" value="' + esc(appt.with_whom || 'Appointment') + '"><label for="saWhen">When</label><input id="saWhen" type="datetime-local" value="' + esc(appt.date + 'T' + (appt.time || '09:00')) + '">' +
+      '<p class="muted">' + (appt.time ? 'Check the date and time against the paper.' : 'No time was on the paper, so 9:00 am is a placeholder. Check it.') + '</p>' : '') +
     '<h3>Keep the page</h3><label class="check"><input type="checkbox" id="stDoc" checked> Save it as a Document with the photo</label>' +
     '<label for="stTitle">Title</label><input id="stTitle" value="' + esc(doc.title || (d.kind === 'care_team' ? 'Care team sheet' : 'Document')) + '">' +
     (facts.length ? '<h3>Details it found</h3>' + facts.map(function (f, i) { return '<label for="sfV' + i + '">' + esc(f.label) + '</label>' + box('sfV' + i, f.label, f.value); }).join('') : '') +
@@ -218,7 +242,9 @@ function saveSnapTeam() {
   var picks = [];
   st.rows.forEach(function (c, i) { var el = document.getElementById('st' + i); if (el && el.checked) picks.push({ c: c, name: snapVal('stN' + i, c.name), role: snapVal('stR' + i, c.role), phone: snapVal('stP' + i, c.phone), fax: snapVal('stF' + i, c.fax) }); });
   var keepDoc = document.getElementById('stDoc').checked, title = document.getElementById('stTitle').value.trim() || 'Document', details = document.getElementById('stDetails').value.trim();
-  if (!picks.length && !keepDoc) return toast('Nothing checked');
+  var ap = st.appt && document.getElementById('saOn').checked ? { who: snapVal('saWho') || 'Appointment', when: new Date(document.getElementById('saWhen').value) } : null;
+  if (!picks.length && !keepDoc && !ap) return toast('Nothing checked');
+  if (ap && isNaN(ap.when)) return toast('Set the date and time of the appointment');
   if (picks.some(function (x) { return !x.name; })) return toast('Every ticked row needs a name');
   var chain = picks.reduce(function (p, x) {
     var c = x.c;
@@ -231,6 +257,9 @@ function saveSnapTeam() {
         notes: [c.notes, 'From a photo'].filter(Boolean).join('; '), check: check, from_photo: { title: c.name || '', role: c.role || '', phone: c.phone || '', fax: c.fax || '' } } });
     });
   }, Promise.resolve());
+  if (ap) chain = chain.then(function () {
+    return DB.put('records', { kind: 'visit', for_profile_id: pid, title: ap.who, occurred_at: ap.when.toISOString(), fields: { where: st.appt.place || null, why: [st.appt.reason, st.appt.notes].filter(Boolean).join('. ') || null } });
+  });
   if (keepDoc) chain = chain.then(function () {
     var dt = st.doc.date ? new Date(st.doc.date + 'T12:00:00').toISOString() : new Date().toISOString();
     var read = (st.facts || []).map(function (f) { return { label: f.label, value: f.value }; });

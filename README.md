@@ -39,7 +39,7 @@ The full design lives in [docs/design.md](docs/design.md).
 |---|---|---|
 | Sign in with Google or an emailed link, family invites with roles (owner, caregiver, viewer), who logged what | | yes |
 | Today screen: needs attention, meds due now, fluid so far, readings, coming up | yes | synced across the family |
-| Daily meds: mark each dose given or not given, plans that change over time | yes | synced |
+| Medicines: every medicine with its times on one page, mark each dose given or not given, plans that change over time | yes | synced |
 | Fluid balance: in, out and difference per care day, fluid in food, weights | yes | synced |
 | Readings by hand | yes | synced |
 | Blood pressure cuff over Bluetooth (Chrome on Android, supported cuffs) | yes | synced |

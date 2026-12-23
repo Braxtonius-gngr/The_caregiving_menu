@@ -160,7 +160,7 @@ A **Photo reader test** in Settings lets a family try the reader on their own ph
 
 **The care day** runs from the family's start hour (default 6 am) to the same hour the next day, so a late-night drink counts toward the right day.
 
-**Daily meds** shows the full schedule. Medicine plans can change over time (a dose that steps down, a course that ends), and the schedule follows the plan for each day.
+**Medicines** shows the full schedule: Today (by time of day, tick when given) and All medicines (one row each with its times). Medicine plans can change over time (a dose that steps down, a course that ends), and the schedule follows the plan for each day.
 
 **Readings** can be typed, read from a photo, or sent from a supported blood pressure cuff over Bluetooth (Chrome on Android).
 

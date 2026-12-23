@@ -115,7 +115,7 @@ function closeSheet() {
 }
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !document.getElementById('sheet').classList.contains('hidden') && !(typeof navZoomOpen === 'function' && navZoomOpen())) dismissSheet(); });
 
-var TITLES = { simple: '', home: 'Today', meds: 'Daily meds', help: 'How to', timing: 'Timing review', patterns: 'Patterns', visit: 'Visit summary', plans: 'Pharmacist questions', phototest: 'Photo reader test', medcheck: 'Compare medicines', handoff: 'Catch me up', ask: 'Ask the file', reports: 'Reports', plan: 'Question sheet', mealplan: 'Meal plan',  recipes: 'Recipes', scan: 'Kitchen', pantry: 'Pantry', diary: 'Diary', settings: 'Settings', recipe: 'Recipe', fluids: 'In & Out', trash: 'Deleted', file: 'Patient file', kitchen: 'Kitchen' };
+var TITLES = { simple: '', home: 'Today', meds: 'Medicines', help: 'How to', timing: 'Timing review', patterns: 'Patterns', visit: 'Visit summary', plans: 'Pharmacist questions', phototest: 'Photo reader test', medcheck: 'Compare medicines', handoff: 'Catch me up', ask: 'Ask the file', reports: 'Reports', plan: 'Question sheet', mealplan: 'Meal plan',  recipes: 'Recipes', scan: 'Kitchen', pantry: 'Pantry', diary: 'Diary', settings: 'Settings', recipe: 'Recipe', fluids: 'In & Out', trash: 'Deleted', file: 'Patient file', kitchen: 'Kitchen' };
 var currentScreen = 'home';
 function showScreen(name, arg) {
   if (name !== 'help') S.lastScreen = name;
@@ -1329,9 +1329,12 @@ function pickAfterPhoto(id, fromLibrary) {
 function onAfterPhoto(input) {
   var id = S.afterFor, f = input.files[0]; input.value = '';
   if (!f || !id) return;
-  closeSheet(); toast('Saving after photo...');
-  downscale(f, 1280).then(function (d) {
-    return DB.update('diary_entries', id, function (cur) {
+  closeSheet();
+  downscale(f, 1280).then(function (d) { return saveAfterPhoto(id, d); }, function () { toast('That photo could not be opened.'); });
+}
+function saveAfterPhoto(id, d) {
+  toast('Saving after photo...');
+  return DB.update('diary_entries', id, function (cur) {
       if (!cur || cur.deleted) return null;
       if (cur.after_photo_path) Sync.removePhoto(cur.after_photo_path);
       cur.after_photo_path = null; cur.after_photo_data = d;
@@ -1341,11 +1344,10 @@ function onAfterPhoto(input) {
       if (cur.served_mult == null) cur.served_mult = cur.portion_mult || 1;
       cur.plate_status = 'leftovers';
       return cur;
-    });
   }).then(function (saved) {
     if (!saved) return toast('This entry was deleted');
     return loadAll().then(function () { refresh(); return estimateEaten(id); }).then(function () { if (Sync.enabled()) syncNow(); });
-  }, function () { toast('That photo could not be opened.'); });
+  }).catch(function (e) { toast('Could not save: ' + e.message); });
 }
 // Compare the before and after photos and store what was actually eaten. Numbers typed by
 // hand are left alone; "Estimate again" on the entry recomputes them on request.
