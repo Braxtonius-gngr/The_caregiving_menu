@@ -979,7 +979,78 @@ var Logic = (function () {
     });
   }
 
-  return { HIGHLIGHT_MIN: HIGHLIGHT_MIN, noteSig: noteSig, highlightState: highlightState, newNotes: newNotes, noteAlerts: noteAlerts,
+  /* ---------- Medicine recalls ----------
+   * Which FDA recalls could be about this medicine. `names` are its ingredients (from RxNorm),
+   * `list` the recalls the lookup returned for the first one. A recall counts only when its
+   * ingredients are the same set: a recall of amlodipine with olmesartan is not about plain
+   * amlodipine. Another strength, salt or form goes to `maybe` with the reason, never hidden. */
+  var RX_SALT = ['hydrochloride', 'hcl', 'besylate', 'calcium', 'sodium', 'potassium', 'magnesium', 'tartrate', 'succinate', 'maleate', 'mesylate', 'citrate', 'sulfate', 'acetate', 'phosphate', 'bromide', 'fumarate', 'hydrobromide', 'nitrate', 'carbonate', 'gluconate', 'medoxomil', 'cilexetil', 'etexilate', 'disoproxil', 'alafenamide'];
+  var RX_PLAIN = ['hemihydrate', 'monohydrate', 'dihydrate', 'trihydrate', 'anhydrous', 'er', 'xr', 'sr', 'xl', 'dr', 'ec', 'extended', 'delayed', 'release', 'usp', 'tablets', 'tablet', 'capsules', 'capsule'];
+  function rxName(n) {
+    var w = String(n || '').toLowerCase().replace(/[^a-z0-9\s-]/g, ' ').split(/\s+/).filter(Boolean), base = [], salt = [];
+    w.forEach(function (x, i) { if (i && RX_SALT.indexOf(x) >= 0) salt.push(x === 'hcl' ? 'hydrochloride' : x); else if (!i || RX_PLAIN.indexOf(x) < 0) base.push(x); });
+    return { base: base.join(' '), salt: salt.join(' ') };
+  }
+  function rxSame(a, b) { return a === b || a.indexOf(b + ' ') === 0 || b.indexOf(a + ' ') === 0; }
+  function rxSet(names) {
+    var out = [];
+    names.map(rxName).forEach(function (x) {
+      if (!x.base) return;
+      var hit = out.find(function (y) { return rxSame(x.base, y.base); });
+      if (!hit) out.push(x); else { if (x.base.length < hit.base.length) hit.base = x.base; if (!hit.salt) hit.salt = x.salt; }
+    });
+    return out;
+  }
+  function doseMgs(text) {
+    var out = [], re = /(\d+(?:\.\d+)?)\s*(mcg|\u00b5g|mg|g)\b/gi, m, s = String(text || '').replace(/(\d),(?=\d{3}\b)/g, '$1');
+    while ((m = re.exec(s))) { var u = m[2].toLowerCase(); out.push(Math.round(+m[1] * (u === 'mg' ? 1 : u === 'g' ? 1000 : 0.001) * 1e6) / 1e6); }
+    return out;
+  }
+  // Ingredients of a recalled product. Without the FDA's own list, only the product text is left:
+  // then the name has to be there, and not joined to another drug ("empagliflozin and metformin").
+  function recallHas(want, r) {
+    if (r.substances && r.substances.length) {
+      var got = rxSet(r.substances);
+      return got.length === want.length && want.every(function (w) { return got.some(function (g) { return rxSame(w.base, g.base); }); }) ? got : null;
+    }
+    var text = ' ' + String(r.product || '').toLowerCase().replace(/\s+/g, ' ') + ' ';
+    if (!want.every(function (w) { return text.indexOf(w.base) >= 0; })) return null;
+    if (want.length === 1) {
+      var n = want[0].base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), salt = '(?:\\s+(?:' + RX_SALT.concat(RX_PLAIN).join('|') + '))*';
+      if (new RegExp('[a-z]{4,}\\s*(?:/|\\band\\b|\\bwith\\b|&|\\+)\\s*' + n).test(text) || new RegExp(n + salt + '\\s*(?:/|\\band\\b|\\bwith\\b|&|\\+)\\s*[a-z]{4,}').test(text)) return null;
+    }
+    return want.map(function (w) { var a = text.slice(text.indexOf(w.base)).split(/[^a-z\s]/)[0]; return rxName(a.split(' ').slice(0, w.base.split(' ').length + 1).join(' ')); });
+  }
+  // Every batch listed is past its expiry year. Unknown or cut-off lists count as not expired.
+  function lotsExpired(r, today) {
+    if (r.lots_more || !today || !/exp|use by|bud/i.test(r.lots || '')) return false;
+    var years = (String(r.lots).match(/\b20[2-4]\d\b/g) || []).concat((String(r.lots).match(/\b\d{1,2}[-\/]\d{1,2}[-\/]\d{2}\b/g) || []).map(function (d) { return '20' + d.slice(-2); }));
+    // An expiry written with a two-digit year ("Exp 09/27") cannot be told from other numbers.
+    return years.length > 0 && !/exp[^0-9a-z]*(?:date)?[^0-9a-z]*(?:[a-z]{3}[a-z]*|\d{1,2})[-\/ .]+\d{2}\b(?!\d|[-\/]\d)/i.test(r.lots) && years.every(function (y) { return y < today.slice(0, 4); });
+  }
+  function recallsFor(med, names, list, today) {
+    var f = med.fields || {}, want = rxSet(names || []), out = { open: [], maybe: [], seen: [] }, seen = f.recalls_seen || {};
+    if (!want.length) return out;
+    var src = (f.sources || []).map(function (s) { return [s.strength, s.said].join(' '); }).join(' ');
+    var said = [med.title, f.generic, f.dose, f.instructions, src].filter(Boolean).join(' ').toLowerCase(), mine = doseMgs([med.title, f.dose, f.instructions, src].filter(Boolean).join(' '));
+    var salts = RX_SALT.filter(function (s) { return new RegExp('\\b' + s + '\\b').test(said) || (s === 'succinate' && /\bsucc\b/.test(said)) || (s === 'tartrate' && /\btart\b/.test(said)); });
+    var byMouth = /\b(tab|tabs|tablets?|caps?|capsules?|caplets?|pills?|by mouth|oral|orally)\b/.test(said);
+    (list || []).forEach(function (r) {
+      var got = recallHas(want, r); if (!got) return;
+      if (Object.prototype.hasOwnProperty.call(seen, r.id)) { out.seen.push(r); return; }
+      var theirs = doseMgs(r.product), why = [];
+      if (mine.length && theirs.length && !theirs.some(function (x) { return mine.indexOf(x) >= 0; })) why.push('a different strength than the one saved');
+      if (want.length === 1 && salts.length && got[0].salt && !got[0].salt.split(' ').some(function (s) { return salts.indexOf(s) >= 0; })) why.push('a different form of the drug (' + got[0].salt + ')');
+      if (byMouth && r.injected) why.push('an injection, not something taken by mouth');
+      if (lotsExpired(r, today)) why.push('batches that have all passed their expiry date');
+      if (why.length) out.maybe.push(Object.assign({}, r, { why: 'This recall is for ' + why.join(', and for ') + '.' })); else out.open.push(r);
+    });
+    var order = function (a, b) { return (a.level || 9) - (b.level || 9) || String(b.date || '').localeCompare(String(a.date || '')); };
+    out.open.sort(order); out.maybe.sort(order); out.seen.sort(order);
+    return out;
+  }
+
+  return { recallsFor: recallsFor, HIGHLIGHT_MIN: HIGHLIGHT_MIN, noteSig: noteSig, highlightState: highlightState, newNotes: newNotes, noteAlerts: noteAlerts,
     dueAlerts: dueAlerts, daySummary: daySummary, weekKey: weekKey, vitalFlags: vitalFlags, VITAL_LIMITS: VITAL_LIMITS, weightRising: weightRising, fluidSurplusRun: fluidSurplusRun, missedBySlot: missedBySlot, supplyLeft: supplyLeft, exerciseTarget: exerciseTarget, datedNotes: datedNotes, handoff: handoff, reconcileMeds: reconcileMeds, noteOffers: noteOffers, noteOffersNew: noteOffersNew, medSig: medSig, medGive: medGive, medKey: medKey, medFrequency: medFrequency, medTimingIssues: medTimingIssues, mergeMeds: mergeMeds, repointPlan: repointPlan, medSame: medSame, medBrief: medBrief, medSources: medSources, medStrength: medStrength, parseBpMeasurement: parseBpMeasurement, doseTiming: doseTiming, labelCues: labelCues, mealTimes: mealTimes, patterns: patterns, minuteOfDay: minuteOfDay, hhmm: hhmm,
     slotHour: slotHour, medActive: medActive, medSlots: medSlots, doseFor: doseFor, medPlan: medPlan, stayOpen: stayOpen, stayAt: stayAt, prnDoses: prnDoses, upcoming: upcoming, SLOT_HOURS: SLOT_HOURS, addDays: addDays,
     ML_PER: ML_PER, FLUID_UNITS: FLUID_UNITS, toMl: toMl, fromMl: fromMl, toLb: toLb, careDay: careDay, fluidIn: fluidIn, fluidOut: fluidOut, outputFlags: outputFlags, fluidBalance: fluidBalance, standardWeights: standardWeights, weightChange: weightChange, weightFlags: weightFlags, suggestFluidMl: suggestFluidMl, DV: DV, NUTRIENTS: NUTRIENTS, ingredientMatch: ingredientMatch, coverage: coverage, gramsFor: gramsFor, recipeNutrition: recipeNutrition, fitForProfile: fitForProfile, burnRate: burnRate, restockSuggestions: restockSuggestions, dayTotals: dayTotals, expiringSoon: expiringSoon, stitchPages: stitchPages, exifTakenAt: exifTakenAt, exactIngredient: exactIngredient };

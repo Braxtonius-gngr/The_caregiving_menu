@@ -74,6 +74,12 @@ async function waitUp(port) { for (let i = 0; i < 120; i++) { try { await fetch(
     check('unknown barcode returns no name', (await call(8802, { kind: 'barcode', q: '0000000000000' })).body.name === null);
     const us = (await call(8802, { kind: 'usda', q: 'oats' })).body;
     check('USDA lookup maps nutrient numbers', us.kcal_100g === 379 && us.sodium_mg === 6 && us.protein_g === 13.2, JSON.stringify(us));
+    const rc = await (await call(8802, { kind: 'drug_recalls', q: 'Lasix 40 mg' }, tok)).json();
+    check('recall lookup maps the FDA record', rc.names[0] === 'furosemide' && rc.recalls.length === 1 && rc.recalls[0].id === 'D-0293-2026' && rc.recalls[0].level === 2 && rc.recalls[0].date === '2026-01-10' && !rc.recalls[0].injected, JSON.stringify(rc));
+    const rn = await (await call(8802, { kind: 'drug_recalls', q: 'Quietol' }, tok)).json();
+    check('a known medicine with no recalls says so', rn.names[0] === 'quietol' && rn.recalls.length === 0, JSON.stringify(rn));
+    const ru = await (await call(8802, { kind: 'drug_recalls', q: 'Xyzzy' }, tok)).json();
+    check('an unknown name is reported as unknown, not as clear', ru.names.length === 0, JSON.stringify(ru));
   } finally {
     procs.forEach(p => p.kill());
     fs.rmSync(dir, { recursive: true, force: true });

@@ -31,6 +31,16 @@ globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
   if (url.startsWith("https://api.nal.usda.gov/")) {
     return Response.json({ foods: [{ description: "Oats, raw", fdcId: 173904, foodNutrients: [{ nutrientNumber: "1008", value: 379 }, { nutrientNumber: "1093", value: 6 }, { nutrientNumber: "1003", value: 13.15 }] }] });
   }
+  if (url.startsWith("https://rxnav.nlm.nih.gov/")) {
+    if (url.includes("approximateTerm")) return Response.json({ approximateGroup: { candidate: /lasix|quietol/i.test(url) ? [{ source: "RXNORM", rxcui: /lasix/i.test(url) ? "4603" : "1" }] : [] } });
+    return Response.json({ relatedGroup: { conceptGroup: [{ tty: "IN", conceptProperties: [{ name: url.includes("/4603/") ? "furosemide" : "quietol" }] }] } });
+  }
+  if (url.startsWith("https://api.fda.gov/drug/enforcement.json")) {
+    log.push({ url });
+    if (url.includes("quietol")) return Response.json({ error: { code: "NOT_FOUND" } }, { status: 404 });
+    return Response.json({ meta: { results: { total: 1 } }, results: [{ recall_number: "D-0293-2026", classification: "Class II", recall_initiation_date: "20260110", recalling_firm: "Acme", product_description: "Furosemide Tablets, USP 40 mg", reason_for_recall: "Presence of Foreign Substance", code_info: "Lot# 1; Exp. 05/13/2027", openfda: { substance_name: ["FUROSEMIDE"], route: ["ORAL"] } }] });
+  }
+  if (url.startsWith("https://api.fda.gov/drug/label.json")) return Response.json({ error: { code: "NOT_FOUND" } }, { status: 404 });
   if (url.startsWith("https://recipes.example/")) return new Response(RECIPE_HTML, { headers: { "content-type": "text/html" } });
   return realFetch(input, init);
 };

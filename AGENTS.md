@@ -6,7 +6,7 @@ Conventions for anyone (human or agent) changing this repo.
 
 - **Build-free static PWA.** Deployed as-is, including under GitHub Pages subpaths, so keep every local URL relative. No bundler, no framework, nothing to `npm install` for the app.
 - **Runtime dependencies:** `supabase-js` and ZXing, both pinned and served from `assets/vendor/`. ZXing is lazy-loaded by `scanner.js` only on browsers without a native `BarcodeDetector`. The service worker caches both. The app must keep working when either fails to load.
-- **Classic scripts, global functions, inline `onclick` handlers.** Load order in `index.html` matters: `config → units → db → logic → sync → scanner → ui → fx → fluids → history → file → today → insights → notify → cuff → snap → snapguess → scribe → phototest → medcheck → handoff → highlights → record → v| File | Owns |
+- **Classic scripts, global functions, inline `onclick` handlers.** Load order in `index.html` matters: `config → units → db → logic → sync → scanner → ui → fx → fluids → history → file → today → insights → notify → cuff → snap → snapguess → scribe → phototest → medcheck → recalls → handoff → highlights → record → v| File | Owns |
 |---|---|
 | `index.html` | The app shell and the script order. |
 | `sw.js` | Service worker: caches the app shell. Every script file must be in its `SHELL` list. |
@@ -36,6 +36,7 @@ Conventions for anyone (human or agent) changing this repo.
 | `assets/js/scribe.js` | Scribe: visit notes from typed or heard words, turned into a Visit form. |
 | `assets/js/phototest.js` | Photo reader test, run on known photos before relying on Snap it. |
 | `assets/js/medcheck.js` | Compare medicine sources side by side. No AI. |
+| `assets/js/recalls.js` | Recall check: FDA recalls that could cover a saved medicine. No AI. The matching rules are in `logic.js` (`recallsFor`). |
 | `assets/js/handoff.js` | Catch me up: the shift handoff. |
 | `assets/js/highlights.js` | Highlights pulled from long notes, and suggestions for the file. |
 | `assets/js/record.js` | Record a conversation and keep it as an Update. |
@@ -52,7 +53,7 @@ Conventions for anyone (human or agent) changing this repo.
 | `supabase/config.toml` | Local stack settings for `supabase start` (realtime and studio are off; the app does not use them). |
 | `supabase/templates` | The sign-in code email. |
 | `supabase/functions/brain` | All Claude calls, one JSON schema per mode. |
-| `supabase/functions/lookup` | Open Food Facts, USDA, openFDA and Twilio phone lookups. |
+| `supabase/functions/lookup` | Open Food Facts, USDA, openFDA (labels and recalls) and Twilio phone lookups. |
 | `supabase/functions/account` | Export log, leave, delete my account, delete the family, and the daily erase job. |
 | `supabase/functions/notify` | Phone notifications, run every 10 minutes by a scheduled job. |
 | `supabase/functions/_shared` | CORS headers, Web Push, and `carelogic.ts` (generated; do not edit). |

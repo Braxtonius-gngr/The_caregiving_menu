@@ -596,6 +596,54 @@ t('renal starter: snack carbs land near the plan targets', function () {
   assert.ok(taco >= 14 && taco <= 26, 'taco carbs ' + taco);
   assert.ok(dip <= 6, 'dip carbs ' + dip);
 });
+// Shaped like real FDA records (text shortened).
+var RECALLS = [
+  { id: 'D-1', level: 2, date: '2026-10-07', product: 'Olmesartan Medoxomil, Amlodipine, and Hydrochlorothiazide Tablets 40 mg/10 mg/12.5mg', substances: ['OLMESARTAN MEDOXOMIL', 'AMLODIPINE BESYLATE', 'HYDROCHLOROTHIAZIDE'], lots: 'Lot 1, Exp 05-31-2027' },
+  { id: 'D-2', level: 2, date: '2026-04-27', product: 'Metoprolol Succinate Extended-Release Tablets, USP, 25 mg', substances: ['METOPROLOL SUCCINATE'], lots: 'Lot # 25140859; Exp. Date: Jan 2027' },
+  { id: 'D-3', level: 2, date: '2026-10-27', product: 'Metoprolol Tartrate Tablets, USP, 25 mg', substances: ['METOPROLOL TARTRATE'], lots: 'Batch#: 2611C065A1: Expiry: 05/2028' },
+  { id: 'D-4', level: 1, date: '2026-05-01', product: 'Levothyroxine Sodium Tablets, USP, 200 mcg (0.2 mg)', substances: ['LEVOTHYROXINE SODIUM'], lots: 'Lot # 9, Exp Date: 10/31/2027' },
+  { id: 'D-5', level: 2, date: '2026-06-12', product: 'Synjardy XR Tablets (empagliflozin and metformin hydrochloride extended-release tablets), 12.5/1000 mg', substances: [], lots: 'Lot 3; Exp. 12/31/2028' },
+  { id: 'D-6', level: 2, date: '2026-06-13', product: 'Metformin Hydrochloride Tablets, 500 mg, 90-count bottle', substances: [], lots: 'Lot 4; Exp. 12/31/2028' },
+  { id: 'D-7', level: 2, date: '2026-06-13', product: 'Furosemide Injection, 40 mg/4 mL vial', substances: ['FUROSEMIDE'], injected: true, lots: 'Lot 4; Exp. 12/31/2028' },
+  { id: 'D-8', level: 1, date: '2024-06-13', product: 'Furosemide Tablets 40 mg', substances: ['FUROSEMIDE'], lots: 'Lot 7; Exp. 12/31/2025' }
+];
+function recallIds(title, dose, names, extra) {
+  var r = Logic.recallsFor({ title: title, fields: Object.assign({ dose: dose }, extra) }, names, RECALLS, '2026-12-25');
+  return [r.open, r.maybe, r.seen].map(function (l) { return l.map(function (x) { return x.id; }).join(','); }).join('|');
+}
+t('recalls: a combination pill is not the plain medicine, with or without the FDA ingredient list', function () {
+  assert.strictEqual(recallIds('Amlodipine 10 mg', '1 tablet', ['amlodipine']), '||');
+  assert.strictEqual(recallIds('Metformin 500 mg', '1 tablet', ['metformin']), 'D-6||');
+  assert.strictEqual(recallIds('Synjardy XR', '1 tablet', ['metformin hydrochloride', 'empagliflozin', 'metformin']), 'D-5||');
+  assert.strictEqual(recallIds('Azor plus HCT', '', ['amlodipine', 'olmesartan medoxomil', 'olmesartan', 'hydrochlorothiazide']), 'D-1||');
+});
+t('recalls: another salt, strength or form is set aside with a reason, never dropped', function () {
+  assert.strictEqual(recallIds('Metoprolol succ ER 25 mg', '1 tablet', ['metoprolol']), 'D-2|D-3|');
+  assert.strictEqual(recallIds('Metoprolol 25 mg', '1 tablet', ['metoprolol']), 'D-3,D-2||');
+  assert.strictEqual(recallIds('Metoprolol tartrate 50 mg', '1 tablet', ['metoprolol tartrate', 'metoprolol']), '|D-3,D-2|');
+  assert.strictEqual(recallIds('Lasix 40 mg', '1 tablet', ['furosemide']), '|D-8,D-7|');
+  assert.strictEqual(recallIds('Lasix', '', ['furosemide']), 'D-7|D-8|');
+});
+t('recalls: strengths compare across mcg and mg, and an unknown strength still counts', function () {
+  assert.strictEqual(recallIds('Levothyroxine 0.2 mg', '', ['levothyroxine']), 'D-4||');
+  assert.strictEqual(recallIds('Levothyroxine', '1 tablet', ['levothyroxine']), 'D-4||');
+  assert.strictEqual(recallIds('Levothyroxine 50 mcg', '', ['levothyroxine']), '|D-4|');
+});
+t('recalls: a checked one stays off the list, and an unknown name matches nothing', function () {
+  assert.strictEqual(recallIds('Metoprolol 25 mg', '', ['metoprolol'], { recalls_seen: { 'D-3': { found: 'clear', day: '2026-12-01' } } }), 'D-2||D-3');
+  assert.strictEqual(recallIds('Xyzzy', '', []), '||');
+});
+t('recalls: batches count as expired only when every year is past and the list is whole', function () {
+  var at = function (lots, more) { return Logic.recallsFor({ title: 'Furosemide' }, ['furosemide'], [{ id: 'x', product: 'Furosemide Tablets', substances: ['FUROSEMIDE'], lots: lots, lots_more: more }], '2026-12-25').maybe.length; };
+  assert.strictEqual(at('Lot 1 Exp 01/2025, Lot 2 Exp 03/2025'), 1);
+  assert.strictEqual(at('Lot 1 Exp 01/2025, Lot 2 Exp 12/2026'), 0);
+  assert.strictEqual(at('Lot 1 Exp 01/2025', true), 0);
+  assert.strictEqual(at('Lot 1 Exp 9/30/25, Lot 2 Exp 10/31/2025'), 1);
+  assert.strictEqual(at('Lot 1 Exp 9/30/27, Lot 2 Exp 10/31/2025'), 0);
+  assert.strictEqual(at('Lot 2024 Exp 09/27'), 0);
+  assert.strictEqual(at('Lot 2024 Exp Sep-27'), 0);
+  assert.strictEqual(at('Lot 1'), 0);
+});
 t('renal week: screen text uses neutral words (no her or she)', function () {
   var text = JSON.stringify([RENAL_WEEK, RENAL_RECIPES]);
   assert.ok(!/\b(her|she|hers|herself)\b/i.test(text), 'found a gendered word');

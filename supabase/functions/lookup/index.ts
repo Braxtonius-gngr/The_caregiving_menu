@@ -3,7 +3,8 @@
 // Phone numbers (care team, pharmacy, family) go to Twilio Lookup v2 when TWILIO_ACCOUNT_SID and
 // TWILIO_AUTH_TOKEN are set: validity, standard format and line type (mobile, landline, VoIP).
 // Medicine names go to openFDA drug labels (no key): boxed warning, how to take, side effects,
-// warnings, interactions, patient information, older adults, what it is for.
+// warnings, interactions, patient information, older adults, what it is for. The same service holds
+// the FDA recall list.
 import { corsHeaders, json } from "../_shared/cors.ts";
 
 const USDA_KEY = Deno.env.get("USDA_API_KEY") ?? "DEMO_KEY";
@@ -185,6 +186,43 @@ async function drugLabel(q: string) {
   return out;
 }
 
+/* Medicine recalls from the FDA's enforcement reports (free, no key, updated weekly). Only the
+ * medicine name is sent. Returns the ongoing recalls of the last three years that mention its
+ * first ingredient; the app decides which are really about this medicine (Logic.recallsFor).
+ * A failed search is an error, never an empty list, so "no recalls" is only said when it is true. */
+async function drugRecalls(q: string) {
+  const raw = String(q ?? "").replace(/\([^)]*\)/g, " ").trim();
+  let names = await rxIngredients(raw);
+  if (!names.length) {
+    // RxNorm did not know it or did not answer: use the name only if the label list knows it.
+    for (const t of nameTries(raw)) if (await labelFor(t, raw)) { names = [t]; break; }
+  }
+  if (!names.length) return { names: [], recalls: [] };
+  // The plain ingredient is the last, shortest form; the salt forms are kept for the app to compare.
+  const first = names.slice().sort((a, b) => a.length - b.length)[0];
+  const day = (d: Date) => d.toISOString().slice(0, 10).replace(/-/g, "");
+  const from = new Date(); from.setUTCFullYear(from.getUTCFullYear() - 3);
+  const n = `"${first.replace(/["\\]/g, "")}"`;
+  const search = `(openfda.substance_name:${n} OR openfda.generic_name:${n} OR product_description:${n}) AND status:"Ongoing" AND recall_initiation_date:[${day(from)} TO ${day(new Date())}]`;
+  const r = await fetch(`https://api.fda.gov/drug/enforcement.json?search=${encodeURIComponent(search)}&sort=recall_initiation_date:desc&limit=200`);
+  const d = await r.json().catch(() => null);
+  if (r.status === 404 && d?.error?.code === "NOT_FOUND") return { names, recalls: [] };
+  if (!r.ok || !Array.isArray(d?.results)) throw new Error("The FDA recall list did not answer. Try again later.");
+  const iso = (s: unknown) => /^\d{8}$/.test(String(s)) ? `${String(s).slice(0, 4)}-${String(s).slice(4, 6)}-${String(s).slice(6)}` : null;
+  const text = (s: unknown, max: number) => { const t = String(s ?? "").replace(/\s+/g, " ").trim(); return t.length > max ? t.slice(0, max).replace(/\s\S*$/, "") : t; };
+  // deno-lint-ignore no-explicit-any
+  const recalls = d.results.map((x: any) => {
+    const routes: string[] = x.openfda?.route ?? [], lots = [x.code_info, x.more_code_info].filter(Boolean).join(" ");
+    return {
+      id: String(x.recall_number ?? ""), level: ({ "Class I": 1, "Class II": 2, "Class III": 3 } as Record<string, number>)[x.classification] ?? null,
+      date: iso(x.recall_initiation_date), firm: text(x.recalling_firm, 120), product: text(x.product_description, 400), reason: text(x.reason_for_recall, 300),
+      lots: text(lots, 1500), lots_more: lots.length > 1500, substances: x.openfda?.substance_name ?? [],
+      injected: routes.length ? routes.every((t) => /INTRA|INJECT|SUBCUTANEOUS|EPIDURAL|INFILTRATION/.test(t)) : /\b(injection|vials?|infusion|prefilled syringes?)\b/i.test(x.product_description ?? ""),
+    };
+  }).filter((x: { id: string }) => x.id);
+  return { names, recalls, more: (d.meta?.results?.total ?? 0) > d.results.length };
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   try {
@@ -193,6 +231,7 @@ Deno.serve(async (req) => {
     if (kind === "usda") return json(await usda(String(q)));
     if (kind === "phone") return json(await phone(String(q)));
     if (kind === "drug_label") return json(await drugLabel(String(q)));
+    if (kind === "drug_recalls") return json(await drugRecalls(String(q)));
     return json({ error: "unknown kind" }, 400);
   } catch (e) {
     return json({ error: (e as Error).message }, 400);
