@@ -115,7 +115,7 @@ function closeSheet() {
 }
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !document.getElementById('sheet').classList.contains('hidden') && !(typeof navZoomOpen === 'function' && navZoomOpen())) dismissSheet(); });
 
-var TITLES = { simple: '', home: 'Today', meds: 'Medicines', help: 'How to', timing: 'Timing review', patterns: 'Patterns', visit: 'Visit summary', plans: 'Pharmacist questions', phototest: 'Photo reader test', medcheck: 'Compare medicines', handoff: 'Catch me up', ask: 'Ask the file', reports: 'Reports', plan: 'Question sheet', mealplan: 'Meal plan',  recipes: 'Recipes', scan: 'Kitchen', pantry: 'Pantry', diary: 'Diary', settings: 'Settings', recipe: 'Recipe', fluids: 'In & Out', trash: 'Deleted', file: 'Patient file', kitchen: 'Kitchen' };
+var TITLES = { simple: '', home: 'Today', meds: 'Medicines', help: 'How to', timing: 'Timing review', patterns: 'Patterns', visit: 'Visit summary', plans: 'Pharmacist questions', phototest: 'Photo reader test', medcheck: 'Compare medicines', recalls: 'Recall check', handoff: 'Catch me up', ask: 'Ask the file', reports: 'Reports', plan: 'Question sheet', mealplan: 'Meal plan',  recipes: 'Recipes', scan: 'Kitchen', pantry: 'Pantry', diary: 'Diary', settings: 'Settings', recipe: 'Recipe', fluids: 'In & Out', trash: 'Deleted', file: 'Patient file', kitchen: 'Kitchen' };
 var currentScreen = 'home';
 function showScreen(name, arg) {
   if (name !== 'help') S.lastScreen = name;
@@ -123,10 +123,10 @@ function showScreen(name, arg) {
   currentScreen = name;
   document.body.dataset.screen = name; // wide layouts size some screens differently
   document.getElementById('screenTitle').textContent = TITLES[name] || name;
-  var tab = { scan: 'kitchen', ask: 'home', handoff: 'home', medcheck: 'file', phototest: 'settings', recipes: 'kitchen', pantry: 'kitchen', recipe: 'kitchen', mealplan: 'kitchen', fluids: 'diary', trash: 'diary', meds: 'home', help: 'home', timing: 'home', patterns: 'home', visit: 'home', plans: 'home', plan: 'home', reports: 'settings' }[name] || name;
+  var tab = { scan: 'kitchen', ask: 'home', handoff: 'home', medcheck: 'file', recalls: 'home', phototest: 'settings', recipes: 'kitchen', pantry: 'kitchen', recipe: 'kitchen', mealplan: 'kitchen', fluids: 'diary', trash: 'diary', meds: 'home', help: 'home', timing: 'home', patterns: 'home', visit: 'home', plans: 'home', plan: 'home', reports: 'settings' }[name] || name;
   document.querySelectorAll('.tab').forEach(function (t) { t.classList.toggle('active', t.dataset.tab === tab); });
   placeGlow();
-  var fn = { simple: renderSimple, home: renderHome, recipes: renderRecipes, scan: renderScan, pantry: renderPantry, diary: renderDiary, settings: renderSettings, recipe: renderRecipe, fluids: renderFluids, trash: renderTrash, file: renderFile, kitchen: renderKitchen, mealplan: renderMealPlan, meds: renderMeds, help: renderHelp, timing: renderTiming, patterns: renderPatterns, visit: renderVisit, plans: renderPlans, plan: renderPlan, phototest: renderPhotoTest, medcheck: renderMedCheck, handoff: renderHandoff, ask: renderAsk, reports: renderReports }[name];
+  var fn = { simple: renderSimple, home: renderHome, recipes: renderRecipes, scan: renderScan, pantry: renderPantry, diary: renderDiary, settings: renderSettings, recipe: renderRecipe, fluids: renderFluids, trash: renderTrash, file: renderFile, kitchen: renderKitchen, mealplan: renderMealPlan, meds: renderMeds, help: renderHelp, timing: renderTiming, patterns: renderPatterns, visit: renderVisit, plans: renderPlans, plan: renderPlan, phototest: renderPhotoTest, medcheck: renderMedCheck, handoff: renderHandoff, ask: renderAsk, reports: renderReports, recalls: renderRecalls }[name];
   var el = document.getElementById('screen');
   el.innerHTML = fn ? fn(arg) : '';
   refreshList(); refreshPantry();

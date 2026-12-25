@@ -54,6 +54,7 @@ The full design lives in [docs/design.md](docs/design.md).
 | Catch me up: a shift handoff since you last looked | plain list | optional short summary from Claude; names are not sent |
 | Insights: medicine timing review, patterns worth asking about, sourced answers on current guidance | | Claude drafts; schedules need recorded approval |
 | Compare medicine lists from different sources (no AI) | yes | |
+| Recall check: each medicine against the FDA's public recall list, with the lot numbers to compare (no AI) | | yes |
 | Phone notifications for things the family chose (per phone, opt in) | | yes |
 | History of each entry with restore, recent changes, 30-day trash | yes | synced |
 | Kitchen: recipes, pantry, Cook tonight, One trip away, restock, shopping list in aisle order | yes | synced |

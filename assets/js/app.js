@@ -4,7 +4,7 @@ function loadAll() {
     DB.all('ingredients'), DB.all('recipes'), DB.all('recipe_ingredients'), DB.all('recipe_variations'),
     DB.all('pantry_items'), DB.all('diet_profiles'), DB.all('profile_rules'), DB.all('diary_entries'),
     DB.all('shopping_list'), DB.all('usage_log'), DB.meta('aisle_order'), DB.meta('my_role'), DB.meta('family_members'), DB.all('measurements'),
-    DB.meta('day_start_hour'), DB.meta('fluid_unit'), DB.meta('weight_unit'), DB.allRaw('diary_entries'), DB.allRaw('measurements'), DB.allRaw('entry_photos'), DB.meta('pending_members'), DB.allRaw('records'), DB.meta('erase_after')
+    DB.meta('day_start_hour'), DB.meta('fluid_unit'), DB.meta('weight_unit'), DB.allRaw('diary_entries'), DB.allRaw('measurements'), DB.allRaw('entry_photos'), DB.meta('pending_members'), DB.allRaw('records'), DB.meta('erase_after'), recallLoad()
   ]).then(function (r) {
     State.eraseAfter = r[22] || null;
     State.records = r[21].filter(function (x) { return !x.deleted; });
@@ -326,6 +326,7 @@ function syncNow() {
       if (justJoined) askMyName();
       dropExpiredTrash().catch(function () {});
       if (typeof labelAutoRefresh === 'function') setTimeout(labelAutoRefresh, 4000);
+      if (typeof recallAutoCheck === 'function') setTimeout(recallAutoCheck, 6000);
       if (typeof hlCatchUp === 'function') setTimeout(hlCatchUp, 6000);
       return DB.meta('my_role').then(function (role) {
         if (r.pulled || r.photos || role !== roleBefore || justJoined) return loadAll().then(bgRefresh);
